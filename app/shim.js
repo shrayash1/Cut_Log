@@ -224,6 +224,13 @@
     box.appendChild(t); box.appendChild(row); box.appendChild(st); panel.appendChild(box);
   }
 
+  // Apple Health / Shortcuts buttons do nothing on Android
+  if (/Android/i.test(navigator.userAgent)) {
+    var css = document.createElement("style");
+    css.textContent = ".actions,#stepsPaste,#toHealthNote,#toHealthTxt,#syncHealth,#syncHealth + .small{display:none!important}";
+    (document.head || document.documentElement).appendChild(css);
+  }
+
   // ---------- settings dialog ----------
   function build() {
     var btn = document.createElement("button");
