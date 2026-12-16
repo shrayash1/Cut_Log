@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>Cut Log</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Cut Log uses the camera to photograph meals so the AI you choose can estimate their macros.</string>
+</dict>
+</plist>
