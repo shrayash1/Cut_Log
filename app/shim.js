@@ -24,6 +24,7 @@
   var db = {
     doc: function (path) {
       return {
+        get: function () { return Promise.resolve(docSnap(path)); },
         set: function (data) { store[path] = clone(data); save(DB_KEY, store); setTimeout(notify, 0); return Promise.resolve(); },
         onSnapshot: function (cb) {
           var f = function () { cb(docSnap(path)); };
@@ -263,7 +264,7 @@
       });
     }
     btn.onclick = function () { render(); dlg.showModal(); };
-    if (!Object.keys(store).length) setTimeout(function () { btn.onclick(); }, 600);
+    var st0 = settings(); if (!(st0.keys[st0.provider] || "").trim() && st0.provider !== "custom") setTimeout(function () { btn.onclick(); }, 600);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();
