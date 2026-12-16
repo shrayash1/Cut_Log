@@ -207,6 +207,18 @@
     function render() {
       var s = settings(); dlg.innerHTML = "";
       var h = document.createElement("h3"); h.textContent = "AI & data"; h.style.margin = "0 0 4px"; dlg.appendChild(h);
+      var quick = document.createElement("input"); quick.type = "text"; quick.placeholder = "Paste any API key here";
+      quick.autocomplete = "off"; quick.autocapitalize = "off"; quick.spellcheck = false;
+      dlg.appendChild(field("Quick connect: just paste your key", quick));
+      var links = document.createElement("p"); links.style.cssText = "font-size:13px;margin:8px 0 0";
+      links.innerHTML = 'Get a key: <a target="_blank" rel="noopener" href="https://aistudio.google.com/apikey">Gemini (free tier)</a> \u00b7 <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">ChatGPT</a> \u00b7 <a target="_blank" rel="noopener" href="https://console.anthropic.com/settings/keys">Claude</a>';
+      dlg.appendChild(links);
+      quick.oninput = function () {
+        var k = quick.value.trim(), p = /^sk-ant-/.test(k) ? "anthropic" : /^AIza/.test(k) ? "gemini" : /^sk-/.test(k) ? "openai" : null;
+        if (!p || k.length < 20) return;
+        var n = settings(); n.provider = p; n.keys[p] = k; save(AI_KEY, n); render();
+        var m = dlg.querySelector("p[data-msg]"); if (m) m.textContent = "Connected to " + PROVIDERS[p].label + ". Tap Test to check.";
+      };
       var sel = document.createElement("select");
       Object.keys(PROVIDERS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = PROVIDERS[k].label; if (k === s.provider) o.selected = true; sel.appendChild(o); });
       dlg.appendChild(field("AI for chat, photos and lookup", sel));
@@ -221,7 +233,7 @@
         base = document.createElement("input"); base.placeholder = PROVIDERS[s.provider].base; base.value = s.bases[s.provider] || "";
         dlg.appendChild(field("Base URL", base));
       }
-      var msg = document.createElement("p"); msg.style.cssText = "font-size:13px;color:#5f6670;margin:10px 0 0"; dlg.appendChild(msg);
+      var msg = document.createElement("p"); msg.setAttribute("data-msg", "1"); msg.style.cssText = "font-size:13px;color:#5f6670;margin:10px 0 0"; dlg.appendChild(msg);
       function commit() {
         var n = settings(); n.provider = sel.value;
         n.keys[s.provider] = key.value.trim(); n.models[s.provider] = model.value.trim();
