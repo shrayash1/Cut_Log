@@ -229,10 +229,12 @@
     var btn = document.createElement("button");
     btn.textContent = "\u2699 AI";
     btn.setAttribute("aria-label", "AI and data settings");
-    btn.style.cssText = "position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;padding:10px 14px;border-radius:999px;border:1px solid #dcdfda;background:#fff;color:#1c2128;font:600 14px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+    btn.style.cssText = "padding:7px 12px;border-radius:999px;border:0;background:var(--surface,#1c1c1e);color:var(--ink,#f2f2f7);font:600 14px var(--body,system-ui);cursor:pointer;align-self:center";
     var dlg = document.createElement("dialog");
     dlg.style.cssText = "width:min(92vw,420px);border:1px solid #dcdfda;border-radius:12px;padding:16px;font:15px system-ui;color:#1c2128;background:#fff";
-    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var h1 = document.querySelector("header.top h1");
+    if (h1 && h1.parentNode) h1.parentNode.insertBefore(btn, h1.nextSibling); else document.body.insertBefore(btn, document.body.firstChild);
+    document.body.appendChild(dlg);
     function field(label, el) {
       var w = document.createElement("label"); w.style.cssText = "display:block;margin:10px 0 0;font-weight:600;font-size:13px";
       w.textContent = label; el.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;font:15px system-ui;border:1px solid #dcdfda;border-radius:8px";
