@@ -193,6 +193,37 @@
     }
   };
 
+
+  // ---------- "Open in my AI app": no key, uses the user's own login in their AI app ----------
+  function addOpenInApp() {
+    var panel = document.getElementById("chatPanel");
+    if (!panel || document.getElementById("openInApp")) return;
+    var box = document.createElement("div"); box.id = "openInApp";
+    box.style.cssText = "display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px";
+    var t = document.createElement("div"); t.className = "small";
+    t.textContent = "No API key? Copy your question and log to your own AI app instead (answers stay in that app):";
+    var row = document.createElement("div"); row.className = "chips";
+    var st = document.createElement("div"); st.className = "small"; st.setAttribute("role", "status");
+    function go(name, base, prefill) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = name;
+      b.onclick = async function () {
+        var q = ((document.getElementById("chatIn") || {}).value || "").trim() || "How am I doing today, and what should I eat next?";
+        var ctx = ""; try { ctx = chatContext(); } catch (e) {}
+        var text = ctx + "\n\nQuestion: " + q;
+        try { await navigator.clipboard.writeText(text); st.textContent = "Copied. Paste it in " + name + " if it opens empty."; }
+        catch (e) { st.textContent = "Couldn't copy automatically; opening " + name + "."; }
+        var url = base;
+        if (prefill && encodeURIComponent(text).length < 6000) url = base + "?q=" + encodeURIComponent(text);
+        window.open(url, "_blank");
+      };
+      row.appendChild(b);
+    }
+    go("Claude", "https://claude.ai/new", true);
+    go("ChatGPT", "https://chatgpt.com/", true);
+    go("Gemini", "https://gemini.google.com/app", false);
+    box.appendChild(t); box.appendChild(row); box.appendChild(st); panel.appendChild(box);
+  }
+
   // ---------- settings dialog ----------
   function build() {
     var btn = document.createElement("button");
@@ -281,5 +312,6 @@
     btn.onclick = function () { render(); dlg.showModal(); };
     var st0 = settings(); if (!(st0.keys[st0.provider] || "").trim() && st0.provider !== "custom") setTimeout(function () { btn.onclick(); }, 600);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+  function init() { build(); addOpenInApp(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
