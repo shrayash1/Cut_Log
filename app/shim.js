@@ -231,6 +231,37 @@
     (document.head || document.documentElement).appendChild(css);
   }
 
+
+  // ---------- Android: import steps from Health Connect ----------
+  function addHealthConnect() {
+    var panel = document.getElementById("stepsPanel");
+    var cap = window.Capacitor, H = cap && cap.Plugins && cap.Plugins.Health;
+    if (!panel || !H || !/Android/i.test(navigator.userAgent) || document.getElementById("hcBtn")) return;
+    var b = document.createElement("button"); b.id = "hcBtn"; b.type = "button"; b.className = "actbtn health";
+    b.style.width = "100%"; b.textContent = "\u2193 Import steps from Health Connect";
+    var st = document.createElement("div"); st.className = "small"; st.setAttribute("role", "status");
+    st.textContent = "Reads the last 14 days of steps from Health Connect (Samsung Health, Google Fit, watches).";
+    b.onclick = async function () {
+      st.textContent = "Connecting\u2026";
+      try {
+        var av = await H.isHealthAvailable();
+        if (av && av.available === false) { st.textContent = "Health Connect isn't available. Install or update it from Google Play."; return; }
+        await H.requestHealthPermissions({ permissions: ["READ_STEPS"] });
+        var end = new Date(), start = new Date(); start.setDate(start.getDate() - 13); start.setHours(0, 0, 0, 0);
+        var r = await H.queryAggregated({ startDate: start.toISOString(), endDate: end.toISOString(), dataType: "steps", bucket: "day" });
+        var rows = (r && r.aggregatedData) || [], n = 0;
+        rows.forEach(function (x) {
+          var v = Math.round(Number(x.value) || 0), s = ds(new Date(x.startDate));
+          if (v <= 0) return;
+          var d = day(s); d.steps = v; days[s] = d; saveDay(s); n++;
+        });
+        st.textContent = n ? "Imported steps for " + n + " day(s)." : "No steps found. Make sure your step source writes to Health Connect and that you allowed Cut Log access.";
+      } catch (e) { st.textContent = "Couldn't read Health Connect: " + (e && e.message ? e.message : e); }
+    };
+    var anchor = document.getElementById("syncHealth");
+    panel.insertBefore(st, anchor); panel.insertBefore(b, st);
+  }
+
   // ---------- settings dialog ----------
   function build() {
     var btn = document.createElement("button");
@@ -321,6 +352,6 @@
     btn.onclick = function () { render(); dlg.showModal(); };
     var st0 = settings(); if (!(st0.keys[st0.provider] || "").trim() && st0.provider !== "custom") setTimeout(function () { btn.onclick(); }, 600);
   }
-  function init() { build(); addOpenInApp(); }
+  function init() { build(); addOpenInApp(); addHealthConnect(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
