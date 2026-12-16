@@ -84,7 +84,10 @@
   async function complete(system, msgs, signal) {
     // msgs: [{role, text, img(base64 jpeg)|null}]
     var s = settings(), p = s.provider, key = (s.keys[p] || "").trim();
-    var model = (s.models[p] || "").trim() || PROVIDERS[p].model;
+    var model = (s.models[p] || "").trim();
+    // guard against a wrong paste (e.g. a project ID) in the model box
+    if ((p === "gemini" && !/^(models\/)?(gemini|gemma)/i.test(model)) || (p === "anthropic" && !/^claude/i.test(model))) model = "";
+    model = model || PROVIDERS[p].model;
     if (!key && p !== "custom") throw err("not_granted");
     if (!model) throw err("bad_request", "Set a model name in AI settings.");
     var url, headers = { "Content-Type": "application/json" }, body, parse;
