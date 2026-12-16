@@ -1,0 +1,8 @@
+{
+  "appId": "com.cutlog.app",
+  "appName": "Cut Log",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

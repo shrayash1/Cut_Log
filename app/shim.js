@@ -1,0 +1,248 @@
+/* Standalone runtime for Cut Log: replaces the claude.ai artifact runtime (db, user, sample)
+   with localStorage storage and a pick-your-own-AI client (Claude, ChatGPT, Gemini, OpenAI-compatible). */
+(function () {
+  "use strict";
+  var DB_KEY = "cutlog.db.v1", AI_KEY = "cutlog.ai.v1";
+  var PROVIDERS = {
+    anthropic: { label: "Claude (Anthropic)", model: "claude-opus-5-5", base: "" },
+    openai: { label: "ChatGPT (OpenAI)", model: "gpt-4o", base: "https://api.openai.com/v1" },
+    gemini: { label: "Gemini (Google)", model: "gemini-2.5-flash", base: "" },
+    custom: { label: "Other (OpenAI-compatible)", model: "", base: "https://openrouter.ai/api/v1" }
+  };
+
+  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  // ---------- db (Firestore-like subset the page uses) ----------
+  var store = load(DB_KEY, {}), listeners = [];
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function notify() { listeners.slice().forEach(function (f) { try { f(); } catch (e) {} }); }
+  function docSnap(path) {
+    var has = Object.prototype.hasOwnProperty.call(store, path);
+    return { exists: has, id: path.split("/").pop(), data: function () { return has ? clone(store[path]) : undefined; } };
+  }
+  var db = {
+    doc: function (path) {
+      return {
+        set: function (data) { store[path] = clone(data); save(DB_KEY, store); setTimeout(notify, 0); return Promise.resolve(); },
+        onSnapshot: function (cb) {
+          var f = function () { cb(docSnap(path)); };
+          listeners.push(f); setTimeout(f, 0);
+          return function () { listeners = listeners.filter(function (x) { return x !== f; }); };
+        }
+      };
+    },
+    collection: function (name) {
+      return {
+        onSnapshot: function (cb) {
+          var f = function () {
+            var docs = Object.keys(store).filter(function (k) { return k.indexOf(name + "/") === 0; })
+              .map(function (k) { return docSnap(k); });
+            cb({ docs: docs });
+          };
+          listeners.push(f); setTimeout(f, 0);
+          return function () { listeners = listeners.filter(function (x) { return x !== f; }); };
+        }
+      };
+    }
+  };
+
+  function importBackup(text) {
+    var j = JSON.parse(text), n = 0;
+    var days = j.days || {};
+    if (Array.isArray(days)) { var o = {}; days.forEach(function (d) { if (d && d.date) o[d.date] = d; }); days = o; }
+    Object.keys(days).forEach(function (k) { var d = clone(days[k]); d.date = d.date || k; store["days/" + k] = d; n++; });
+    if (j.config) store["config/main"] = clone(j.config);
+    save(DB_KEY, store); notify();
+    return n;
+  }
+  function exportBackup() {
+    var days = {}, cfg = store["config/main"];
+    Object.keys(store).forEach(function (k) { if (k.indexOf("days/") === 0) days[k.slice(5)] = store[k]; });
+    return JSON.stringify({ days: days, config: cfg }, null, 1);
+  }
+
+  // ---------- AI ----------
+  function settings() {
+    var s = load(AI_KEY, {});
+    s.provider = PROVIDERS[s.provider] ? s.provider : "anthropic";
+    s.keys = s.keys || {}; s.models = s.models || {}; s.bases = s.bases || {};
+    return s;
+  }
+  function err(code, text) { var e = new Error(text || code); e.code = code; return e; }
+
+  function toB64(blob) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result).split(",")[1] || ""); };
+      r.onerror = function () { rej(err("bad_request")); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  async function complete(system, msgs, signal) {
+    // msgs: [{role, text, img(base64 jpeg)|null}]
+    var s = settings(), p = s.provider, key = (s.keys[p] || "").trim();
+    var model = (s.models[p] || "").trim() || PROVIDERS[p].model;
+    if (!key && p !== "custom") throw err("not_granted");
+    if (!model) throw err("bad_request", "Set a model name in AI settings.");
+    var url, headers = { "Content-Type": "application/json" }, body, parse;
+    if (p === "anthropic") {
+      url = "https://api.anthropic.com/v1/messages";
+      headers["x-api-key"] = key; headers["anthropic-version"] = "2026-10-21";
+      headers["anthropic-dangerous-direct-browser-access"] = "true";
+      body = { model: model, max_tokens: 8000, messages: msgs.map(function (m) {
+        var c = [];
+        if (m.img) c.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: m.img } });
+        c.push({ type: "text", text: m.text });
+        return { role: m.role, content: c };
+      }) };
+      if (system) body.system = system;
+      parse = function (j) {
+        if (j.stop_reason === "refusal") throw err("refused");
+        return (j.content || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; }).join("");
+      };
+    } else if (p === "gemini") {
+      url = "https://generativelanguage.googleapis.com/v1beta/models/" + model.replace(/^models\//, "") + ":generateContent";
+      headers["x-goog-api-key"] = key;
+      body = { contents: msgs.map(function (m) {
+        var parts = [];
+        if (m.img) parts.push({ inlineData: { mimeType: "image/jpeg", data: m.img } });
+        parts.push({ text: m.text });
+        return { role: m.role === "user" ? "user" : "model", parts: parts };
+      }) };
+      if (system) body.systemInstruction = { parts: [{ text: system }] };
+      parse = function (j) {
+        if (j.promptFeedback && j.promptFeedback.blockReason) throw err("refused");
+        var c = (j.candidates || [])[0], parts = (c && c.content && c.content.parts) || [];
+        return parts.map(function (x) { return x.text || ""; }).join("");
+      };
+    } else {
+      var base = ((s.bases[p] || "").trim() || PROVIDERS[p].base).replace(/\/+$/, "");
+      url = base + "/chat/completions";
+      if (key) headers["Authorization"] = "Bearer " + key;
+      var arr = [];
+      if (system) arr.push({ role: "system", content: system });
+      msgs.forEach(function (m) {
+        if (m.img) arr.push({ role: m.role, content: [{ type: "text", text: m.text },
+          { type: "image_url", image_url: { url: "data:image/jpeg;base64," + m.img } }] });
+        else arr.push({ role: m.role, content: m.text });
+      });
+      body = { model: model, messages: arr };
+      parse = function (j) {
+        var m = j.choices && j.choices[0] && j.choices[0].message, c = m && m.content;
+        if (Array.isArray(c)) c = c.map(function (x) { return x.text || ""; }).join("");
+        return c || "";
+      };
+    }
+    var res;
+    try { res = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body), signal: signal }); }
+    catch (e) { if (e && e.name === "AbortError") throw err("cancelled"); throw err("network", String(e && e.message || e)); }
+    var raw = await res.text(), j = null;
+    try { j = JSON.parse(raw); } catch (e) {}
+    if (!res.ok) {
+      var e2 = err(res.status === 429 ? "rate_limited" : (res.status === 401 || res.status === 403) ? "session_expired" : "http_" + res.status,
+        raw.slice(0, 300));
+      throw e2;
+    }
+    var text = parse(j || {});
+    if (!text) throw err("empty", "The AI sent an empty reply.");
+    return text;
+  }
+
+  function sample(messages, opts) {
+    opts = opts || {};
+    var msgs = messages.map(function (m) { return { role: m.role, text: m.content, img: null }; });
+    return complete(null, msgs, opts.signal).then(function (t) {
+      if (opts.onText) opts.onText({ text: t });
+      return { text: t, truncated: false };
+    });
+  }
+  sample.json = async function (prompt, opts) {
+    opts = opts || {};
+    var img = null;
+    if (opts.images && opts.images[0]) img = await toB64(opts.images[0]);
+    var t = await complete(null, [{ role: "user", text: prompt, img: img }], opts.signal);
+    var a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a < 0 || b <= a) throw err("bad_answer");
+    try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { throw err("bad_answer"); }
+  };
+  sample.limits = function () { return Promise.resolve({ images: true }); };
+
+  window.claude = {
+    use: function (name) {
+      if (name === "db") return Promise.resolve(db);
+      if (name === "user") return Promise.resolve({ can: function () { return Promise.resolve(true); } });
+      if (name === "sample") return Promise.resolve(sample);
+      return Promise.resolve(null);
+    }
+  };
+
+  // ---------- settings dialog ----------
+  function build() {
+    var btn = document.createElement("button");
+    btn.textContent = "\u2699 AI";
+    btn.setAttribute("aria-label", "AI and data settings");
+    btn.style.cssText = "position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;padding:10px 14px;border-radius:999px;border:1px solid #dcdfda;background:#fff;color:#1c2128;font:600 14px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+    var dlg = document.createElement("dialog");
+    dlg.style.cssText = "width:min(92vw,420px);border:1px solid #dcdfda;border-radius:12px;padding:16px;font:15px system-ui;color:#1c2128;background:#fff";
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    function field(label, el) {
+      var w = document.createElement("label"); w.style.cssText = "display:block;margin:10px 0 0;font-weight:600;font-size:13px";
+      w.textContent = label; el.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;font:15px system-ui;border:1px solid #dcdfda;border-radius:8px";
+      w.appendChild(el); return w;
+    }
+    function render() {
+      var s = settings(); dlg.innerHTML = "";
+      var h = document.createElement("h3"); h.textContent = "AI & data"; h.style.margin = "0 0 4px"; dlg.appendChild(h);
+      var sel = document.createElement("select");
+      Object.keys(PROVIDERS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = PROVIDERS[k].label; if (k === s.provider) o.selected = true; sel.appendChild(o); });
+      dlg.appendChild(field("AI for chat, photos and lookup", sel));
+      var key = document.createElement("input"); key.type = "password"; key.autocomplete = "off"; key.value = s.keys[s.provider] || "";
+      dlg.appendChild(field("API key (stored only on this phone)", key));
+      var model = document.createElement("input"); model.placeholder = PROVIDERS[s.provider].model || "model name"; model.value = s.models[s.provider] || "";
+      dlg.appendChild(field("Model", model));
+      var base = null;
+      if (s.provider === "openai" || s.provider === "custom") {
+        base = document.createElement("input"); base.placeholder = PROVIDERS[s.provider].base; base.value = s.bases[s.provider] || "";
+        dlg.appendChild(field("Base URL", base));
+      }
+      var msg = document.createElement("p"); msg.style.cssText = "font-size:13px;color:#5f6670;margin:10px 0 0"; dlg.appendChild(msg);
+      function commit() {
+        var n = settings(); n.provider = sel.value;
+        n.keys[s.provider] = key.value.trim(); n.models[s.provider] = model.value.trim();
+        if (base) n.bases[s.provider] = base.value.trim();
+        save(AI_KEY, n); return n;
+      }
+      sel.onchange = function () { var n = commit(); n.provider = sel.value; save(AI_KEY, n); render(); };
+      function row(text, fn) {
+        var b = document.createElement("button"); b.textContent = text; b.type = "button";
+        b.style.cssText = "margin:10px 8px 0 0;padding:9px 12px;border-radius:8px;border:1px solid #dcdfda;background:#f3f4f1;font:600 14px system-ui;color:#1c2128";
+        b.onclick = fn; dlg.appendChild(b); return b;
+      }
+      row("Save", function () { commit(); msg.textContent = "Saved."; });
+      row("Test", async function () {
+        commit(); msg.textContent = "Testing\u2026";
+        try { var r = await complete(null, [{ role: "user", text: "Reply with the single word: ok" }]); msg.textContent = "Connected: " + r.slice(0, 40); }
+        catch (e) { msg.textContent = "Failed (" + e.code + "). " + (e.message && e.message !== e.code ? e.message.slice(0, 160) : ""); }
+      });
+      row("Close", function () { dlg.close(); });
+      var hr = document.createElement("hr"); hr.style.cssText = "margin:14px 0 4px;border:0;border-top:1px solid #dcdfda"; dlg.appendChild(hr);
+      var f = document.createElement("input"); f.type = "file"; f.accept = ".json,application/json"; f.style.display = "none";
+      f.onchange = async function () {
+        if (!f.files[0]) return;
+        try { var n = importBackup(await f.files[0].text()); msg.textContent = "Imported " + n + " day(s)."; }
+        catch (e) { msg.textContent = "That isn't a Cut Log export."; }
+      };
+      dlg.appendChild(f);
+      row("Import data (JSON)", function () { f.click(); });
+      row("Export data", function () {
+        var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportBackup()], { type: "application/json" }));
+        a.download = "cutlog-export.json"; a.click();
+      });
+    }
+    btn.onclick = function () { render(); dlg.showModal(); };
+    if (!Object.keys(store).length) setTimeout(function () { btn.onclick(); }, 600);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+})();

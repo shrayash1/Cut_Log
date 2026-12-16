@@ -1,0 +1,59 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - "index.html"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build web bundle
+        run: python3 app/build-web.py
+
+      - name: Create Android project
+        working-directory: app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          # camera access for the photo picker
+          sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <application|' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: app/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Collect APK
+        run: cp app/android/app/build/outputs/apk/debug/app-debug.apk CutLog.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CutLog-apk
+          path: CutLog.apk
+
+      - name: Publish to the apk-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest CutLog.apk --title "Cut Log (Android APK)" \
+            --notes "Debug-signed APK. Install it, open the app, tap the AI button and add your API key."
