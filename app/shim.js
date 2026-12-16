@@ -150,6 +150,17 @@
     return text;
   }
 
+  async function listModels() {
+    var st = settings(), p = st.provider, key = (st.keys[p] || "").trim(), url, h = {};
+    if (p === "anthropic") { url = "https://api.anthropic.com/v1/models?limit=100"; h["x-api-key"] = key; h["anthropic-version"] = "2026-10-21"; h["anthropic-dangerous-direct-browser-access"] = "true"; }
+    else if (p === "gemini") { url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"; h["x-goog-api-key"] = key; }
+    else { url = ((st.bases[p] || "").trim() || PROVIDERS[p].base).replace(/\/+$/, "") + "/models"; if (key) h["Authorization"] = "Bearer " + key; }
+    var r = await fetch(url, { headers: h });
+    if (!r.ok) throw err("http_" + r.status, (await r.text()).slice(0, 200));
+    var j = await r.json(), arr = j.data || j.models || [];
+    return arr.map(function (m) { return String(m.id || m.name || "").replace(/^models\//, ""); }).filter(Boolean).sort();
+  }
+
   function sample(messages, opts) {
     opts = opts || {};
     var msgs = messages.map(function (m) { return { role: m.role, text: m.content, img: null }; });
@@ -201,7 +212,9 @@
       var key = document.createElement("input"); key.type = "password"; key.autocomplete = "off"; key.value = s.keys[s.provider] || "";
       dlg.appendChild(field("API key (stored only on this phone)", key));
       var model = document.createElement("input"); model.placeholder = PROVIDERS[s.provider].model || "model name"; model.value = s.models[s.provider] || "";
-      dlg.appendChild(field("Model", model));
+      var dl = document.createElement("datalist"); dl.id = "cl-models"; model.setAttribute("list", "cl-models");
+      (s.provider === "anthropic" ? ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] : []).forEach(function (m) { var o = document.createElement("option"); o.value = m; dl.appendChild(o); });
+      dlg.appendChild(field("Model (type, pick, or use List models)", model)); dlg.appendChild(dl);
       var base = null;
       if (s.provider === "openai" || s.provider === "custom") {
         base = document.createElement("input"); base.placeholder = PROVIDERS[s.provider].base; base.value = s.bases[s.provider] || "";
@@ -225,6 +238,14 @@
         commit(); msg.textContent = "Testing\u2026";
         try { var r = await complete(null, [{ role: "user", text: "Reply with the single word: ok" }]); msg.textContent = "Connected: " + r.slice(0, 40); }
         catch (e) { msg.textContent = "Failed (" + e.code + "). " + (e.message && e.message !== e.code ? e.message.slice(0, 160) : ""); }
+      });
+      row("List models", async function () {
+        commit(); msg.textContent = "Loading models\u2026";
+        try {
+          var ms = await listModels(); dl.innerHTML = "";
+          ms.forEach(function (m) { var o = document.createElement("option"); o.value = m; dl.appendChild(o); });
+          msg.textContent = ms.length + " models loaded. Tap the Model box to pick the newest.";
+        } catch (e) { msg.textContent = "Couldn't list models (" + e.code + "). Type the name instead."; }
       });
       row("Close", function () { dlg.close(); });
       var hr = document.createElement("hr"); hr.style.cssText = "margin:14px 0 4px;border:0;border-top:1px solid #dcdfda"; dlg.appendChild(hr);
