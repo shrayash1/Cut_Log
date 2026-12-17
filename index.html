@@ -423,7 +423,7 @@ body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 
   <section class="panel">
     <details id="settings" open>
-      <summary>Goals, targets and quick-add foods</summary>
+      <summary>Goals and targets</summary>
       <div style="display:flex;flex-direction:column;gap:14px;margin-top:12px">
         <div class="body3">
           <label>Protein g<input type="number" id="tP"></label>
@@ -434,10 +434,12 @@ body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
           <label>Start kg<input type="number" id="tS" step="0.1"></label>
           <label>Goal kg<input type="number" id="tG" step="0.1"></label>
         </div>
-        <div class="small">Quick-add foods. Numbers for homemade dishes are estimates; fix any you've checked against a label.</div>
+        <div class="small">Quick-add foods live on the Food tab: tap Edit next to Quick add to remove or add them.</div>
+        <div hidden>
         <div class="presethead"><span>Protein</span><span>kcal</span><span>Carbs</span><span>Fat</span><span>Fiber</span><span></span></div>
         <div id="presetList" style="display:flex;flex-direction:column;gap:8px"></div>
         <button class="ghost" id="addPreset" type="button">+ Add a quick-add food</button>
+        </div>
       </div>
     </details>
   </section>
