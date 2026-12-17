@@ -54,6 +54,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest CutLog.apk --title "Cut Log (Android APK)" \
-            --notes "Debug-signed APK. Install it, open the app, tap the AI button and add your API key."
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release upload apk-latest CutLog.apk --clobber
+          else
+            gh release create apk-latest CutLog.apk --title "Cut Log (Android APK)" \
+              --notes "Debug-signed APK. Install it, open the app, tap the AI button and add your API key."
+          fi
