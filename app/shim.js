@@ -139,25 +139,35 @@
         return c || "";
       };
     }
-    var res;
     var hasImg = msgs.some(function (m) { return m.img; }), payload = JSON.stringify(body);
-    var init = { method: "POST", headers: headers, body: payload, signal: signal };
-    // Large image bodies: the native HTTP patch can mangle them, so use the browser's own fetch first.
     var primary = (hasImg && window.CapacitorWebFetch) ? window.CapacitorWebFetch : fetch;
-    try { res = await primary(url, init); }
-    catch (e) {
-      if (e && e.name === "AbortError") throw err("cancelled");
-      if (primary !== fetch) {
-        try { res = await fetch(url, init); }
-        catch (e2) { if (e2 && e2.name === "AbortError") throw err("cancelled"); throw err("network", String(e2 && e2.message || e2)); }
-      } else throw err("network", String(e && e.message || e));
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    async function once(u) {
+      var init = { method: "POST", headers: headers, body: payload, signal: signal }, r;
+      try { r = await primary(u, init); }
+      catch (e) {
+        if (e && e.name === "AbortError") throw err("cancelled");
+        if (primary !== fetch) {
+          try { r = await fetch(u, init); }
+          catch (e2) { if (e2 && e2.name === "AbortError") throw err("cancelled"); throw err("network", String(e2 && e2.message || e2)); }
+        } else throw err("network", String(e && e.message || e));
+      }
+      return r;
     }
-    var raw = await res.text(), j = null;
-    try { j = JSON.parse(raw); } catch (e) {}
+    // Busy servers (503/500/429): retry with a pause, and for Gemini fall back to lighter models.
+    var tries = [url];
+    if (p === "gemini") ["gemini-2.5-flash-lite", "gemini-2.0-flash"].forEach(function (fm) { if (fm !== model.replace(/^models\//, "")) tries.push(url.replace(model.replace(/^models\//, ""), fm)); });
+    else tries.push(url, url);
+    var res, raw, j = null;
+    for (var ti = 0; ti < tries.length; ti++) {
+      res = await once(tries[ti]); raw = await res.text(); j = null;
+      try { j = JSON.parse(raw); } catch (e) {}
+      if (res.ok || [429, 500, 502, 503, 504].indexOf(res.status) < 0 || ti === tries.length - 1) break;
+      await sleep(1200 * (ti + 1));
+    }
     if (!res.ok) {
-      var e2 = err(res.status === 429 ? "rate_limited" : (res.status === 401 || res.status === 403) ? "session_expired" : "http_" + res.status,
-        raw.slice(0, 300));
-      throw e2;
+      var em = (j && j.error && (j.error.message || (typeof j.error === "string" ? j.error : ""))) || raw;
+      throw err(res.status === 429 ? "rate_limited" : (res.status === 401 || res.status === 403) ? "session_expired" : "http_" + res.status, String(em).slice(0, 300));
     }
     var text = parse(j || {});
     if (!text) throw err("empty", "The AI sent an empty reply.");
