@@ -435,6 +435,22 @@
     dlg.appendChild(bar); document.body.appendChild(dlg); dlg.showModal();
     return true;
   }
-  function init() { build(); addOpenInApp(); addHealthConnect(); runWizard(false); }
+
+  // ---------- Settings tab extras (APK): usual food, AI and data buttons ----------
+  function addSettingsExtras() {
+    var box = document.querySelector("#settings > div"); if (!box || document.getElementById("foodPref")) return;
+    var w = document.createElement("div"); w.style.cssText = "display:flex;flex-direction:column;gap:8px";
+    var l = document.createElement("label"); l.textContent = "What I usually eat (helps the AI judge photos)";
+    var i = document.createElement("input"); i.id = "foodPref"; i.type = "text"; i.placeholder = "e.g. rice, dal, chicken, eggs";
+    try { i.value = localStorage.getItem(FOOD_KEY) || ""; } catch (e) {}
+    i.addEventListener("change", function () { try { localStorage.setItem(FOOD_KEY, i.value.trim()); } catch (e) {} });
+    l.appendChild(i); w.appendChild(l);
+    var r = document.createElement("div"); r.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+    function b(t, f) { var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = t; x.onclick = f; r.appendChild(x); }
+    b("AI connection & data", function () { openAI(); });
+    b("Run setup wizard", function () { runWizard(true); });
+    w.appendChild(r); box.insertBefore(w, box.firstChild);
+  }
+  function init() { build(); addOpenInApp(); addHealthConnect(); addSettingsExtras(); runWizard(false); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

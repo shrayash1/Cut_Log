@@ -3,6 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
 <style>
+#settings>summary{pointer-events:none;font-weight:700;list-style:none}#settings>summary::-webkit-details-marker{display:none}
 /* Layout: one narrow column, a daily logbook — today's numbers on top, quick-add below, trends at the end */
 :root{
   --bg:#f3f4f1; --surface:#ffffff; --ink:#1c2128; --muted:#5f6670; --line:#dcdfda;
@@ -202,7 +203,7 @@ input[type=text],input[type=number],textarea{background:#2C2C2E;border-color:#3A
 .qedit{padding:5px 14px;font-size:13px;font-weight:600;color:var(--ink);border-style:solid}
 .chip.rm{border-color:var(--warn)}
 .chip .del{color:var(--warn);font-size:16px;line-height:1}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(18,18,20,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(18,18,20,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
 .tabbar button{background:none;border:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font:600 11px var(--body);padding:4px 0}
 .tabbar svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button.on{color:var(--prot)}
@@ -421,8 +422,8 @@ body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
   <button type="button" class="moretoggle" id="moreToggle">Show photo logging and coach chat</button>
 
   <section class="panel">
-    <details id="settings">
-      <summary>Targets and quick-add foods</summary>
+    <details id="settings" open>
+      <summary>Goals, targets and quick-add foods</summary>
       <div style="display:flex;flex-direction:column;gap:14px;margin-top:12px">
         <div class="body3">
           <label>Protein g<input type="number" id="tP"></label>
@@ -447,6 +448,7 @@ body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
   <button type="button" data-v="weight"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8.5 10a5 5 0 0 1 7 0M12 10l1.8-2"/></svg>Weight</button>
   <button type="button" data-v="steps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3.5c-1.8 0-2.8 2.6-2.8 5.4s1 3.8 2.8 3.8 2-1.8 2-4.6-.8-4.6-2-4.6zM5.2 15.5h4.4v1.8a2.2 2.2 0 0 1-4.4 0z"/><path d="M16.5 6.5c-1.2 0-2 1.8-2 4.6s.2 4.6 2 4.6 2.8-1 2.8-3.8-1-5.4-2.8-5.4zM14.4 18.5h4.4v.3a2.2 2.2 0 0 1-4.4 0z"/></svg>Steps</button>
   <button type="button" data-v="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>History</button>
+  <button type="button" data-v="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/></svg>Settings</button>
 </nav>
 
 <script>
@@ -1027,7 +1029,7 @@ $("qEdit").onclick=()=>{qEditing=!qEditing;render()};
 $("stepsSave2").onclick=()=>{const v=parseInt($("stepsIn2").value,10),d=day(cur);if(isNaN(v))delete d.steps;else d.steps=v;days[cur]=d;saveDay(cur)};
 const TABS={food:[".hero","#snapPanel",()=>$("chips").closest("section"),"#lookupPanel",()=>$("meals").closest("section"),"#chatPanel","#moreToggle"],
   weight:[()=>$("wIn").closest("section"),()=>$("stats").closest("section")],steps:["#stepsPanel"],
-  history:[()=>$("hist").closest("section"),()=>$("settings").closest("section")]};
+  history:[()=>$("hist").closest("section")],settings:[()=>$("settings").closest("section")]};
 Object.entries(TABS).forEach(([k,list])=>list.forEach(x=>{const el=typeof x==="function"?x():document.querySelector(x);if(el)el.dataset.tab=k}));
 function setView(v,keep){if(!TABS[v])v="food";
   document.querySelectorAll(".wrap [data-tab]").forEach(el=>el.classList.toggle("on",el.dataset.tab===v));
