@@ -87,6 +87,7 @@
     var model = (s.models[p] || "").trim();
     // guard against a wrong paste (e.g. a project ID) in the model box
     if ((p === "gemini" && !/^(models\/)?(gemini|gemma)/i.test(model)) || (p === "anthropic" && !/^claude/i.test(model))) model = "";
+    if (!model && p === "gemini" && key) model = await autoGemini(key);
     model = model || PROVIDERS[p].model;
     if (!key && p !== "custom") throw err("not_granted");
     if (!model) throw err("bad_request", "Set a model name in AI settings.");
@@ -172,6 +173,24 @@
     var text = parse(j || {});
     if (!text) throw err("empty", "The AI sent an empty reply.");
     return text;
+  }
+
+  // Auto model: newest plain "flash" Gemini the key can see (cached for a day), else the default
+  async function autoGemini(key) {
+    var ck = "cutlog.automodel.gemini", now = Date.now();
+    try { var c = JSON.parse(localStorage.getItem(ck) || "null"); if (c && c.m && now - c.t < 864e5) return c.m; } catch (e) {}
+    try {
+      var r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+      if (!r.ok) return "";
+      var j = await r.json(), best = "", bv = 0;
+      (j.models || []).forEach(function (m) {
+        var id = String(m.name || "").replace(/^models\//, ""), x = /^gemini-(\d+(?:\.\d+)?)-flash$/.exec(id);
+        if (!x || (m.supportedGenerationMethods && m.supportedGenerationMethods.indexOf("generateContent") < 0)) return;
+        if (parseFloat(x[1]) > bv) { bv = parseFloat(x[1]); best = id; }
+      });
+      if (best) { try { localStorage.setItem(ck, JSON.stringify({ m: best, t: now })); } catch (e) {} }
+      return best;
+    } catch (e) { return ""; }
   }
 
   async function listModels() {
@@ -318,10 +337,10 @@
       dlg.appendChild(field("AI for chat, photos and lookup", sel));
       var key = document.createElement("input"); key.type = "password"; key.autocomplete = "off"; key.value = s.keys[s.provider] || "";
       dlg.appendChild(field("API key (stored only on this phone)", key));
-      var model = document.createElement("input"); model.placeholder = PROVIDERS[s.provider].model || "model name"; model.value = s.models[s.provider] || "";
+      var model = document.createElement("input"); model.placeholder = s.provider === "gemini" ? "Auto (newest Gemini Flash)" : (PROVIDERS[s.provider].model || "model name"); model.value = s.models[s.provider] || "";
       var dl = document.createElement("datalist"); dl.id = "cl-models"; model.setAttribute("list", "cl-models");
       (s.provider === "anthropic" ? ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] : []).forEach(function (m) { var o = document.createElement("option"); o.value = m; dl.appendChild(o); });
-      dlg.appendChild(field("Model (type, pick, or use List models)", model)); dlg.appendChild(dl);
+      dlg.appendChild(field("Model: leave empty for Auto, or pick one with List models", model)); dlg.appendChild(dl);
       var base = null;
       if (s.provider === "openai" || s.provider === "custom") {
         base = document.createElement("input"); base.placeholder = PROVIDERS[s.provider].base; base.value = s.bases[s.provider] || "";
