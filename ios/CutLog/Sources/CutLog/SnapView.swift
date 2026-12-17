@@ -184,7 +184,11 @@ struct LookupView: View {
     @State private var error = ""
     @State private var name = ""
     @State private var basis = ""
-    @State private var protein = 0.0, kcal = 0.0, carbs = 0.0, fat = 0.0, fiber = 0.0
+    @State private var protein = 0.0
+    @State private var kcal = 0.0
+    @State private var carbs = 0.0
+    @State private var fat = 0.0
+    @State private var fiber = 0.0
     @State private var have = false
     @State private var quick = false
 
