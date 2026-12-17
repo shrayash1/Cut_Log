@@ -140,8 +140,18 @@
       };
     }
     var res;
-    try { res = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body), signal: signal }); }
-    catch (e) { if (e && e.name === "AbortError") throw err("cancelled"); throw err("network", String(e && e.message || e)); }
+    var hasImg = msgs.some(function (m) { return m.img; }), payload = JSON.stringify(body);
+    var init = { method: "POST", headers: headers, body: payload, signal: signal };
+    // Large image bodies: the native HTTP patch can mangle them, so use the browser's own fetch first.
+    var primary = (hasImg && window.CapacitorWebFetch) ? window.CapacitorWebFetch : fetch;
+    try { res = await primary(url, init); }
+    catch (e) {
+      if (e && e.name === "AbortError") throw err("cancelled");
+      if (primary !== fetch) {
+        try { res = await fetch(url, init); }
+        catch (e2) { if (e2 && e2.name === "AbortError") throw err("cancelled"); throw err("network", String(e2 && e2.message || e2)); }
+      } else throw err("network", String(e && e.message || e));
+    }
     var raw = await res.text(), j = null;
     try { j = JSON.parse(raw); } catch (e) {}
     if (!res.ok) {
@@ -326,6 +336,7 @@
         try { var r = await complete(null, [{ role: "user", text: "Reply with the single word: ok" }]); msg.textContent = "Connected: " + r.slice(0, 40); }
         catch (e) { msg.textContent = "Failed (" + e.code + "). " + (e.message && e.message !== e.code ? e.message.slice(0, 160) : ""); }
       });
+      row("Setup wizard", function () { dlg.close(); runWizard(true); });
       row("List models", async function () {
         commit(); msg.textContent = "Loading models\u2026";
         try {
@@ -349,9 +360,81 @@
         a.download = "cutlog-export.json"; a.click();
       });
     }
-    btn.onclick = function () { render(); dlg.showModal(); };
-    var st0 = settings(); if (!(st0.keys[st0.provider] || "").trim() && st0.provider !== "custom") setTimeout(function () { btn.onclick(); }, 600);
+    openAI = function () { render(); dlg.showModal(); };
+    btn.onclick = openAI;
+    var st0 = settings(); if (!(st0.keys[st0.provider] || "").trim() && st0.provider !== "custom" && !needsWizard()) setTimeout(openAI, 600);
   }
-  function init() { build(); addOpenInApp(); addHealthConnect(); }
+
+  // ---------- First-run setup: goals, weight, food, then connect an AI ----------
+  var openAI = function () {};
+  var SETUP_KEY = "cutlog.setup.v1", FOOD_KEY = "cutlog.food.v1";
+  // Real reason a call failed, so non-Claude providers aren't hidden behind a generic message
+  window.AIERR = function (e, photo) {
+    if (!e) return "";
+    var m = (e.message && e.message !== e.code) ? String(e.message).replace(/\s+/g, " ").slice(0, 160) : "";
+    var out = " [" + (e.code || "error") + (m ? ": " + m : "") + "]";
+    if (photo && (e.code === "bad_answer" || /^http_4/.test(e.code || "") || /image|vision|multimodal/i.test(m))) out += " Photo logging needs a model that can see images (e.g. gpt-4o, gemini-2.5-flash, claude). Pick one in the ⚙ AI button.";
+    return out;
+  };
+  window.FOODCTX = function () {
+    var f = ""; try { f = (localStorage.getItem(FOOD_KEY) || "").trim(); } catch (e) {}
+    return f || "a normal mix of home-cooked and restaurant food";
+  };
+  function needsWizard() {
+    try { if (localStorage.getItem(SETUP_KEY)) return false; } catch (e) {}
+    return !Object.keys(store).some(function (k) { return k.indexOf("days/") === 0; });
+  }
+  function runWizard(force) {
+    if (!force && !needsWizard()) return false;
+    var D = window.DEFAULTS || { targets: { protein: 140, kcal: 1900, fat: 60, fiber: 30, steps: 7000 }, presets: [] };
+    var cur = store["config/main"] || {};
+    var dlg = document.createElement("dialog"); dlg.id = "setupDlg";
+    dlg.style.cssText = "width:min(92vw,420px);border:1px solid #dcdfda;border-radius:12px;padding:16px;font:15px system-ui;color:#1c2128;background:#fff;max-height:92vh;overflow:auto";
+    function field(label, type, ph, val, hint) {
+      var w = document.createElement("label"); w.style.cssText = "display:flex;flex-direction:column;gap:4px;margin:10px 0";
+      var l = document.createElement("span"); l.textContent = label; l.style.cssText = "font-weight:600;font-size:13px";
+      var i = document.createElement("input"); i.type = type; i.placeholder = ph || ""; i.value = val == null ? "" : val;
+      if (type === "number") { i.inputMode = "decimal"; i.step = "any"; }
+      i.style.cssText = "font:15px system-ui;padding:10px;border-radius:8px;border:1px solid #dcdfda;background:#fff;color:#1c2128;width:100%;box-sizing:border-box";
+      w.appendChild(l); w.appendChild(i);
+      if (hint) { var h = document.createElement("span"); h.style.cssText = "font-size:12px;color:#5f6670;font-weight:400"; h.textContent = hint; w.appendChild(h); }
+      dlg.appendChild(w); return i;
+    }
+    var h = document.createElement("h2"); h.textContent = "Welcome to Cut Log"; h.style.margin = "0 0 4px"; dlg.appendChild(h);
+    var p = document.createElement("div"); p.style.cssText = "font-size:13px;color:#5f6670"; p.textContent = "Set your own targets (you can change them later). Then connect an AI for photo logging and coaching."; dlg.appendChild(p);
+    var tg = cur.targets || {};
+    var wIn = field("Current weight (kg)", "number", "e.g. 80", cur.startWeight && force ? cur.startWeight : "");
+    var gIn = field("Goal weight (kg)", "number", "e.g. 70", cur.goalWeight && force ? cur.goalWeight : "");
+    var kIn = field("Daily calories (kcal)", "number", "e.g. 2000", force && tg.kcal ? tg.kcal : "");
+    var pIn = field("Daily protein (g)", "number", "auto: ~1.8 g per kg", force && tg.protein ? tg.protein : "");
+    var fIn = field("What do you usually eat? (optional)", "text", "e.g. rice, dal, chicken, eggs", (function () { try { return force ? (localStorage.getItem(FOOD_KEY) || "") : ""; } catch (e) { return ""; } })(), "Helps the AI guess portions and macros for your food.");
+    var msg = document.createElement("div"); msg.style.cssText = "font-size:13px;color:#b3261e"; msg.setAttribute("role", "status"); dlg.appendChild(msg);
+    var bar = document.createElement("div"); bar.style.cssText = "display:flex;gap:8px;margin-top:12px;flex-wrap:wrap";
+    function btn(t, primary, fn) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = t;
+      b.style.cssText = "font:600 15px system-ui;padding:10px 14px;border-radius:10px;border:1px solid #dcdfda;flex:1;background:" + (primary ? "#1c2128" : "#f3f4f1") + ";color:" + (primary ? "#fff" : "#1c2128");
+      b.onclick = fn; bar.appendChild(b);
+    }
+    function done() { try { localStorage.setItem(SETUP_KEY, "1"); } catch (e) {} dlg.close(); dlg.remove(); setTimeout(function () { var s = settings(); if (!(s.keys[s.provider] || "").trim()) openAI(); }, 200); }
+    btn("Save and continue", true, function () {
+      var w = parseFloat(wIn.value), g = parseFloat(gIn.value), k = parseFloat(kIn.value), pr = parseFloat(pIn.value);
+      if (!(k > 500 && k < 8000)) { msg.textContent = "Enter your daily calories (e.g. 2000)."; return; }
+      if (w && !(w > 25 && w < 400)) { msg.textContent = "Check your weight (kg)."; return; }
+      if (!pr && w) pr = Math.round(1.8 * w); if (!pr) pr = Math.round(k * 0.3 / 4);
+      var t = {}; Object.keys(D.targets).forEach(function (x) { t[x] = D.targets[x]; });
+      t.kcal = Math.round(k); t.protein = Math.round(pr); t.fat = Math.round(k * 0.3 / 9);
+      var c = {}; Object.keys(cur).forEach(function (x) { c[x] = cur[x]; });
+      c.targets = t; if (w) c.startWeight = w; if (g) c.goalWeight = g; if (!force) { c.usual = []; c.presets = D.presets || []; }
+      store["config/main"] = c;
+      var today = ds(new Date()), d = store["days/" + today] || { date: today, meals: [] };
+      if (w && !d.weight) d.weight = w; if (!d.date) d.date = today; store["days/" + today] = d;
+      try { localStorage.setItem(FOOD_KEY, fIn.value.trim()); } catch (e) {}
+      save(DB_KEY, store); notify(); done();
+    });
+    btn("Skip", false, done);
+    dlg.appendChild(bar); document.body.appendChild(dlg); dlg.showModal();
+    return true;
+  }
+  function init() { build(); addOpenInApp(); addHealthConnect(); runWizard(false); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
