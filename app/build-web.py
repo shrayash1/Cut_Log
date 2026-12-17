@@ -8,7 +8,8 @@ out = here / "www"
 out.mkdir(exist_ok=True)
 
 head = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        '<style>[hidden]:not([hidden=until-found i]){display:none!important}</style>')
 # Artifact page content starts with <title>…; the shim must load before the page's own <script>.
 i = src.index("<script>")
 body = src[:i] + '<script src="shim.js"></script>\n' + src[i:]
@@ -19,10 +20,10 @@ k = body.rfind("</style>", 0, j) + len("</style>")
 html = head + body[:k] + "</head><body>" + body[k:] + "</body></html>"
 
 for old, new in [
-    ("allow it from the artifact's Permissions menu", "tap the ⚙ AI button and add your API key"),
-    ("Allow it from the artifact's Permissions menu.", "Tap the ⚙ AI button and add your API key."),
-    ("Sign in to Claude again, then send your question.", "Your API key was rejected. Check it under the ⚙ AI button."),
-    ("Open Cut Log from your own claude.ai account.", "Tap the ⚙ AI button."),
+    ("allow it from the artifact's Permissions menu", "open Settings → AI connection and add your API key"),
+    ("Allow it from the artifact's Permissions menu.", "Open Settings → AI connection and add your API key."),
+    ("Sign in to Claude again, then send your question.", "Your API key was rejected. Check it in Settings → AI connection."),
+    ("Open Cut Log from your own claude.ai account.", "Open Settings → AI connection."),
     ("home-cooked Nepali food (rice, dal, tarkari, achar, chicken curry, choila, soya chunks, eggs, roti)", "${FOODCTX()}"),
     ("home-cooked Nepali food (rice, dal, tarkari, chicken curry, eggs, roti)", '"+FOODCTX()+"'),
     ("Claude names each item", "Your AI names each item"),

@@ -373,7 +373,7 @@
     if (!e) return "";
     var m = (e.message && e.message !== e.code) ? String(e.message).replace(/\s+/g, " ").slice(0, 160) : "";
     var out = " [" + (e.code || "error") + (m ? ": " + m : "") + "]";
-    if (photo && (e.code === "bad_answer" || /^http_4/.test(e.code || "") || /image|vision|multimodal/i.test(m))) out += " Photo logging needs a model that can see images (e.g. gpt-4o, gemini-2.5-flash, claude). Pick one in the ⚙ AI button.";
+    if (photo && (e.code === "bad_answer" || /^http_4/.test(e.code || "") || /image|vision|multimodal/i.test(m))) out += " Photo logging needs a model that can see images (e.g. gpt-4o, gemini-2.5-flash, claude). Pick one in Settings → AI connection.";
     return out;
   };
   window.FOODCTX = function () {
