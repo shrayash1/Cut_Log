@@ -4,9 +4,9 @@
   "use strict";
   var DB_KEY = "cutlog.db.v1", AI_KEY = "cutlog.ai.v1";
   var PROVIDERS = {
-    anthropic: { label: "Claude (Anthropic)", model: "claude-opus-5-5", base: "" },
-    openai: { label: "ChatGPT (OpenAI)", model: "gpt-4o", base: "https://api.openai.com/v1" },
     gemini: { label: "Gemini (Google)", model: "gemini-2.5-flash", base: "" },
+    openai: { label: "ChatGPT (OpenAI)", model: "gpt-4o", base: "https://api.openai.com/v1" },
+    anthropic: { label: "Claude (Anthropic)", model: "claude-opus-5-5", base: "" },
     custom: { label: "Other (OpenAI-compatible)", model: "", base: "https://openrouter.ai/api/v1" }
   };
 
@@ -66,7 +66,7 @@
   // ---------- AI ----------
   function settings() {
     var s = load(AI_KEY, {});
-    s.provider = PROVIDERS[s.provider] ? s.provider : "anthropic";
+    s.provider = PROVIDERS[s.provider] ? s.provider : "gemini";
     s.keys = s.keys || {}; s.models = s.models || {}; s.bases = s.bases || {};
     return s;
   }
@@ -228,9 +228,9 @@
       };
       row.appendChild(b);
     }
-    go("Claude", "https://claude.ai/new", true);
-    go("ChatGPT", "https://chatgpt.com/", true);
     go("Gemini", "https://gemini.google.com/app", false);
+    go("ChatGPT", "https://chatgpt.com/", true);
+    go("Claude", "https://claude.ai/new", true);
     box.appendChild(t); box.appendChild(row); box.appendChild(st); panel.appendChild(box);
   }
 
