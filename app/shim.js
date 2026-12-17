@@ -471,16 +471,16 @@
   }
 
   // Name the connected AI (Gemini, ChatGPT, Claude...) in the page's hint text
-  var AI_NAMES = { anthropic: "Claude", openai: "ChatGPT", gemini: "Gemini", custom: "your AI" };
+  var AI_NAMES = { anthropic: "AI", openai: "AI", gemini: "AI", custom: "AI" };
   function nameAI() {
-    var n = AI_NAMES[settings().provider] || "your AI";
+    var n = "AI";
     ["snapStatus", "lkStatus", "chatStatus", "snapChatIn", "chatIn"].forEach(function (id) {
       var el = document.getElementById(id); if (!el) return;
-      var f = function (t) { return t.replace(/Your AI/g, n.charAt(0).toUpperCase() + n.slice(1)).replace(/your AI/g, n); };
+      var f = function (t) { return t.replace(/Your AI/g, "The AI").replace(/your AI/g, "the AI").replace(/Claude/g, "AI"); };
       if (el.placeholder) el.placeholder = f(el.placeholder);
-      if (el.textContent && /[Yy]our AI/.test(el.textContent)) el.textContent = f(el.textContent);
+      if (el.textContent && /[Yy]our AI|Claude/.test(el.textContent)) el.textContent = f(el.textContent);
     });
-    var sm = document.querySelectorAll(".snapchat .small"); sm.forEach(function (e) { if (/[Yy]our AI/.test(e.textContent)) e.textContent = e.textContent.replace(/Your AI/g, n).replace(/your AI/g, n); });
+    var sm = document.querySelectorAll(".snapchat .small"); sm.forEach(function (e) { if (/[Yy]our AI|Claude/.test(e.textContent)) e.textContent = e.textContent.replace(/Your AI/g, "The AI").replace(/your AI/g, "the AI").replace(/Claude/g, "AI"); });
   }
   setInterval(nameAI, 700);
   function init() { build(); addOpenInApp(); addHealthConnect(); addSettingsExtras(); runWizard(false); }
