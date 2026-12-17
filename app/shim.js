@@ -447,9 +447,27 @@
     l.appendChild(i); w.appendChild(l);
     var r = document.createElement("div"); r.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
     function b(t, f) { var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = t; x.onclick = f; r.appendChild(x); }
-    b("AI connection & data", function () { openAI(); });
     b("Run setup wizard", function () { runWizard(true); });
     w.appendChild(r); box.insertBefore(w, box.firstChild);
+    // AI connection: one tap per provider, lives here instead of the header
+    var hb = document.querySelector('button[aria-label="AI and data settings"]'); if (hb) hb.style.display = "none";
+    var ai = document.createElement("div"); ai.id = "aiConn"; ai.style.cssText = "display:flex;flex-direction:column;gap:8px;padding-bottom:14px;border-bottom:1px solid var(--line)";
+    var t = document.createElement("div"); t.style.fontWeight = "700"; t.textContent = "AI connection";
+    var sub = document.createElement("div"); sub.className = "small"; sub.textContent = "Pick the AI you have a key for. Photos, lookups and coach chat all use it.";
+    var grid = document.createElement("div"); grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px";
+    ai.appendChild(t); ai.appendChild(sub); ai.appendChild(grid);
+    function paint() {
+      var st = settings(); grid.innerHTML = "";
+      [["gemini", "Gemini"], ["openai", "ChatGPT"], ["anthropic", "Claude"], ["custom", "Other"]].forEach(function (pv) {
+        var on = !!(st.keys[pv[0]] || "").trim(), cur = st.provider === pv[0] && (on || pv[0] === "custom");
+        var c = document.createElement("button"); c.type = "button"; c.className = "ghost";
+        c.style.cssText = "text-align:left;padding:10px;border-style:solid;" + (cur ? "border-color:var(--cal);color:var(--ink)" : "");
+        c.innerHTML = "<b>" + pv[1] + "</b><br><span class='small'>" + (cur ? "\u2713 In use" : on ? "Key saved \u00b7 tap to use" : "Tap to connect") + "</span>";
+        c.onclick = function () { var n = settings(); n.provider = pv[0]; save(AI_KEY, n); openAI(); };
+        grid.appendChild(c);
+      });
+    }
+    paint(); setInterval(paint, 1500); box.insertBefore(ai, box.firstChild);
   }
 
   // Name the connected AI (Gemini, ChatGPT, Claude...) in the page's hint text
