@@ -57,6 +57,27 @@
     save(DB_KEY, store); notify();
     return n;
   }
+  // Android's web view ignores file downloads, so the app writes the backup and opens the share sheet;
+  // the clipboard is the fallback.
+  async function shareBackup(say) {
+    var text = exportBackup(), P = (window.Capacitor && window.Capacitor.Plugins) || {};
+    var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    var name = "cutlog-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    if (!native) {
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      a.download = name; a.click(); say("Backup downloaded."); return;
+    }
+    if (P.Filesystem && P.Share) {
+      var uri = "";
+      try { uri = (await P.Filesystem.writeFile({ path: name, data: text, directory: "CACHE", encoding: "utf8" })).uri; } catch (e) {}
+      if (uri) {
+        try { await P.Share.share({ title: "Cut Log backup", files: [uri], dialogTitle: "Save your backup" }); say("Pick Drive, Files or email to keep the backup."); return; }
+        catch (e) { if (/cancel/i.test(String(e && e.message))) { say("Backup not saved."); return; } }
+      }
+    }
+    try { await navigator.clipboard.writeText(text); say("Backup copied. Paste it into a note or email to keep it."); }
+    catch (e) { say("Couldn't make a backup on this phone."); }
+  }
   function exportBackup() {
     var days = {}, cfg = store["config/main"];
     Object.keys(store).forEach(function (k) { if (k.indexOf("days/") === 0) days[k.slice(5)] = store[k]; });
@@ -157,12 +178,15 @@
     }
     // Busy servers (503/500/429): retry with a pause, and for Gemini fall back to lighter models.
     var tries = [url];
-    if (p === "gemini") ["gemini-2.5-flash-lite", "gemini-2.0-flash"].forEach(function (fm) { if (fm !== model.replace(/^models\//, "")) tries.push(url.replace(model.replace(/^models\//, ""), fm)); });
+    if (p === "gemini") geminiAlts().forEach(function (fm) { if (fm !== model.replace(/^models\//, "")) tries.push(url.replace(model.replace(/^models\//, ""), fm)); });
     else tries.push(url, url);
-    var res, raw, j = null;
+    var res, raw, j = null, first = null;
     for (var ti = 0; ti < tries.length; ti++) {
       res = await once(tries[ti]); raw = await res.text(); j = null;
       try { j = JSON.parse(raw); } catch (e) {}
+      if (ti && res.status === 404 && first) { res = first.res; raw = first.raw; j = first.j; continue; }
+      if (!ti && res.status === 404 && p === "gemini") { try { localStorage.removeItem("cutlog.automodel.gemini"); } catch (e) {} }
+      if (!res.ok && !first) first = { res: res, raw: raw, j: j };
       if (res.ok || [429, 500, 502, 503, 504].indexOf(res.status) < 0 || ti === tries.length - 1) break;
       await sleep(1200 * (ti + 1));
     }
@@ -175,6 +199,10 @@
     return text;
   }
 
+  function geminiAlts() {
+    var c = null; try { c = JSON.parse(localStorage.getItem("cutlog.automodel.gemini") || "null"); } catch (e) {}
+    return (c && c.alts && c.alts.length ? c.alts.filter(function (a) { return a !== c.m; }) : ["gemini-2.5-flash-lite", "gemini-2.0-flash"]).slice(0, 2);
+  }
   // Auto model: newest plain "flash" Gemini the key can see (cached for a day), else the default
   async function autoGemini(key) {
     var ck = "cutlog.automodel.gemini", now = Date.now();
@@ -182,13 +210,15 @@
     try {
       var r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
       if (!r.ok) return "";
-      var j = await r.json(), best = "", bv = 0;
+      var j = await r.json(), best = "", bv = 0, alts = [];
       (j.models || []).forEach(function (m) {
         var id = String(m.name || "").replace(/^models\//, ""), x = /^gemini-(\d+(?:\.\d+)?)-flash$/.exec(id);
+        var y = /^gemini-(\d+(?:\.\d+)?)-flash(-lite)?$/.exec(id);
+        if (y) alts.push({ id: id, v: parseFloat(y[1]) - (y[2] ? 0.01 : 0) });
         if (!x || (m.supportedGenerationMethods && m.supportedGenerationMethods.indexOf("generateContent") < 0)) return;
         if (parseFloat(x[1]) > bv) { bv = parseFloat(x[1]); best = id; }
       });
-      if (best) { try { localStorage.setItem(ck, JSON.stringify({ m: best, t: now })); } catch (e) {} }
+      if (best) { try { localStorage.setItem(ck, JSON.stringify({ m: best, t: now, alts: alts.sort(function (a, b) { return b.v - a.v; }).map(function (a) { return a.id; }) })); } catch (e) {} }
       return best;
     } catch (e) { return ""; }
   }
@@ -385,8 +415,7 @@
       dlg.appendChild(f);
       row("Import data (JSON)", function () { f.click(); });
       row("Export data", function () {
-        var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportBackup()], { type: "application/json" }));
-        a.download = "cutlog-export.json"; a.click();
+        shareBackup(function (t) { msg.textContent = t; });
       });
     }
     openAI = function () { render(); dlg.showModal(); };
@@ -415,7 +444,7 @@
   }
   function runWizard(force) {
     if (!force && !needsWizard()) return false;
-    var D = window.DEFAULTS || { targets: { protein: 140, kcal: 1900, fat: 60, fiber: 30, steps: 7000 }, presets: [] };
+    var D = (typeof DEFAULTS !== "undefined" && DEFAULTS) || { targets: { protein: 140, kcal: 1900, fat: 60, fiber: 30, steps: 7000 }, presets: [] };
     var cur = store["config/main"] || {};
     var dlg = document.createElement("dialog"); dlg.id = "setupDlg";
     dlg.style.cssText = "width:min(92vw,420px);border:1px solid #dcdfda;border-radius:12px;padding:16px;font:15px system-ui;color:#1c2128;background:#fff;max-height:92vh;overflow:auto";
@@ -477,7 +506,17 @@
     var r = document.createElement("div"); r.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
     function b(t, f) { var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = t; x.onclick = f; r.appendChild(x); }
     b("Run setup wizard", function () { runWizard(true); });
-    w.appendChild(r); box.insertBefore(w, box.firstChild);
+    var bst = document.createElement("div"); bst.className = "small"; bst.setAttribute("role", "status");
+    bst.textContent = "Your log is only on this phone. Back it up before you uninstall.";
+    b("Back up my data", function () { shareBackup(function (t) { bst.textContent = t; }); });
+    var rf = document.createElement("input"); rf.type = "file"; rf.hidden = true; rf.id = "restoreFile";
+    rf.onchange = async function () {
+      if (!rf.files[0]) return;
+      try { bst.textContent = "Restored " + importBackup(await rf.files[0].text()) + " day(s)."; } catch (e) { bst.textContent = "That isn't a Cut Log backup."; }
+      rf.value = "";
+    };
+    b("Restore a backup", function () { rf.click(); }); r.appendChild(rf);
+    w.appendChild(r); w.appendChild(bst); box.insertBefore(w, box.firstChild);
     // AI connection: one tap per provider, lives here instead of the header
     var hb = document.querySelector('button[aria-label="AI and data settings"]'); if (hb) hb.style.display = "none";
     var ai = document.createElement("div"); ai.id = "aiConn"; ai.style.cssText = "display:flex;flex-direction:column;gap:8px;padding-bottom:14px;border-bottom:1px solid var(--line)";

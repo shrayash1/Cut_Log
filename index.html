@@ -1,4 +1,5 @@
 <title>Cut Log</title>
+<meta name="claude:search" content="Cut Log, a daily calorie and macro tracker, like a food diary or MyFitnessPal. Log meals by quick add, food lookup or a photo estimate, see protein and calorie rings fill, and track weight, steps, gym days and history. Has a coach chat and editable goals, in a phone layout with light and dark themes.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
@@ -584,28 +585,29 @@ function fmtDate(s){
 }
 function meterBar(id,v,t,okIfUnder){const el=$(id);el.firstElementChild.style.width=Math.min(100,t?v/t*100:0)+"%";el.classList.toggle("ok",okIfUnder?v<=t:v>=t)}
 
+function setNum(id,h){const el=$(id);h=String(h);if(el._v!==h){el._v=h;el.innerHTML=h}}
 function render(){
   const d=day(cur),t=totals(d),G=T();
   $("dateLabel").textContent=fmtDate(cur);
   $("next").disabled=cur>=TODAY();$("next").style.opacity=cur>=TODAY()?.35:1;
-  $("goalLine").innerHTML="Goal <b>"+cfg.goalWeight+" kg</b> · protein <b>"+G.protein+" g</b>";
-  $("pVal").innerHTML=t.p+" <small>/ "+G.protein+" g</small>";meterBar("pBar",t.p,G.protein);
+  $("goalLine").innerHTML=(cfg.goalWeight?"Goal <b>"+cfg.goalWeight+" kg</b> · ":"")+"Protein <b>"+G.protein+" g</b>";
+  setNum("pVal",t.p+" <small>/ "+G.protein+" g</small>");meterBar("pBar",t.p,G.protein);
   $("pHint").textContent=t.p>=G.protein?"Target hit":(r1(G.protein-t.p)+" g left");
-  $("kVal").innerHTML=t.k+" <small>/ "+G.kcal+"</small>";meterBar("kBar",t.k,G.kcal,true);
+  setNum("kVal",t.k+" <small>/ "+G.kcal+"</small>");meterBar("kBar",t.k,G.kcal,true);
   $("kHint").textContent=t.k>G.kcal?(t.k-G.kcal).toLocaleString()+" kcal over":((G.kcal-t.k).toLocaleString()+" kcal left");
   $("kHint").style.color=t.k>G.kcal?"var(--warn)":"";
   {const pP=Math.min(100,G.protein?t.p/G.protein*100:0),kP=Math.min(100,G.kcal?t.k/G.kcal*100:0),aP=$("arcP"),aK=$("arcK");
    requestAnimationFrame(()=>{aP.style.strokeDasharray=pP+" 100";aP.style.opacity=pP?1:0;aK.style.strokeDasharray=kP+" 100";aK.style.opacity=kP?1:0});
    aK.style.stroke=t.k>G.kcal?"var(--warn)":"";
-   const left=G.kcal-t.k;$("dialN").textContent=Math.abs(left).toLocaleString();$("dialL").textContent=left>=0?"kcal left":"kcal over";
+   const left=G.kcal-t.k;setNum("dialN",Math.abs(left).toLocaleString());$("dialL").textContent=left>=0?"kcal left":"kcal over";
    $("dialN").style.color=left<0?"var(--warn)":""}
   // macros
-  $("cVal").innerHTML=t.c+" <small>g</small>";
+  setNum("cVal",t.c+" <small>g</small>");
   $("cHint").textContent=t.k?Math.round(t.c*4/t.k*100)+"% of kcal":"Fills the rest";
-  $("fVal").innerHTML=t.f+" <small>/ "+G.fat+" g</small>";meterBar("fBar",t.f,G.fat,true);
+  setNum("fVal",t.f+" <small>/ "+G.fat+" g</small>");meterBar("fBar",t.f,G.fat,true);
   $("fHint").textContent=t.f>G.fat?(t.f-G.fat)+" g over":(G.fat-t.f)+" g left";
   $("fHint").style.color=t.f>G.fat?"var(--accent)":"";
-  $("fbVal").innerHTML=t.fb+" <small>/ "+G.fiber+" g</small>";meterBar("fbBar",t.fb,G.fiber);
+  setNum("fbVal",t.fb+" <small>/ "+G.fiber+" g</small>");meterBar("fbBar",t.fb,G.fiber);
   $("fbHint").textContent=t.miss?t.miss+" item"+(t.miss>1?"s":"")+" missing macros":(t.fb>=G.fiber?"Target hit":(G.fiber-t.fb)+" g to go");
   // chips
   const chips=$("chips");chips.innerHTML="";
@@ -659,7 +661,7 @@ function streak(){let n=0,s=TODAY();if(!(day(s).meals||[]).length)s=addDays(s,-1
   while((day(s).meals||[]).length){n++;s=addDays(s,-1)}return n}
 function renderStats(){
   const w=weighins(),last=w.length?+w[w.length-1].weight:null;
-  const lost=last!=null?r1(cfg.startWeight-last):null, left=last!=null?r1(last-cfg.goalWeight):null;
+  const lost=last!=null&&cfg.startWeight?r1(cfg.startWeight-last):null, left=last!=null&&cfg.goalWeight?r1(last-cfg.goalWeight):null;
   const wl=Object.values(days).filter(d=>d.waist).sort((a,b)=>a.date<b.date?-1:1);const waist=wl.length?wl[wl.length-1].waist:null;
   let pSum=0,pN=0,gym=0,stSum=0,stN=0;
   for(let i=1;i<=7;i++){const d=days[addDays(TODAY(),-i)];if(d&&d.steps!=null){stSum+=+d.steps;stN++}}
@@ -721,7 +723,7 @@ function renderHist(){
 }
 function renderSettings(){
   const G=T();
-  setIf($("tP"),G.protein);setIf($("tK"),G.kcal);setIf($("tF"),G.fat);setIf($("tFb"),G.fiber);setIf($("tSt"),G.steps);setIf($("tS"),cfg.startWeight);setIf($("tG"),cfg.goalWeight);
+  setIf($("tP"),G.protein);setIf($("tK"),G.kcal);setIf($("tF"),G.fat);setIf($("tFb"),G.fiber);setIf($("tSt"),G.steps);setIf($("tS"),cfg.startWeight||"");setIf($("tG"),cfg.goalWeight||"");
   const list=$("presetList");if(list.contains(document.activeElement))return;
   list.innerHTML="";
   const F=["protein","kcal","carbs","fat","fiber"];
@@ -737,7 +739,7 @@ function renderSettings(){
 }
 
 $("copyYest").onclick=()=>{const y=day(addDays(cur,-1)),d=day(cur);if(!(y.meals||[]).length)return;
-  d.meals=(d.meals||[]).concat(y.meals.map(mealOf));days[cur]=d;saveDay(cur);if(window.toast)toast("Copied "+y.meals.length+" meal"+(y.meals.length>1?"s":"")+" from yesterday")};
+  d.meals=(d.meals||[]).concat(y.meals.map(m=>{const c=mealOf(m);if(m.dinner!=null)c.dinner=m.dinner;return c}));days[cur]=d;saveDay(cur);if(window.toast)toast("Copied "+y.meals.length+" meal"+(y.meals.length>1?"s":"")+" from yesterday")};
 $("prev").onclick=()=>{cur=addDays(cur,-1);render()};
 $("next").onclick=()=>{if(cur<TODAY()){cur=addDays(cur,1);render()}};
 $("todayBtn").onclick=()=>{cur=TODAY();render()};
@@ -790,7 +792,7 @@ $("lkForm").addEventListener("submit",async e=>{
     `- Never invent precision you don't have; if unsure, give your best estimate and set confidence to "low".\n\n`+
     `Reply with ONLY a JSON object, no prose:\n{"name": string (short label incl. amount), "protein": number g, "kcal": number, "carbs": number g, "fat": number g, "fiber": number g, "basis": string (one short sentence: amount assumed and source, e.g. "1 cup (158 g) cooked, USDA"), "confidence": "high"|"medium"|"low"}`;
   try{
-    const r=await sampleFn.json(prompt,{signal:lkCtl.signal,modelTier:"default"});
+    const r=await sampleFn.json(prompt,{signal:lkCtl.signal,modelTier:"quick"});
     const P=num(r&&r.protein,10),K=num(r&&r.kcal);
     if(P==null||K==null)throw{code:"bad_answer"};
     $("lkName").value=String(r.name||q).slice(0,120);
@@ -844,7 +846,7 @@ function chatContext(){
     if(d.weight)p.push("weight "+d.weight+" kg");if(d.steps!=null)p.push("steps "+d.steps+(i?"":" so far"));if(d.waist)p.push("waist "+d.waist+" cm");
     if(d.training)p.push(d.training==="gym"?"gym day":"rest day");hist.push(p.join("; "))}
   const dayBlocks=[t,addDays(t,-1)].concat(cur!==t&&cur!==addDays(t,-1)?[cur]:[]).map(s=>"Food on "+s+(s===t?" (today)":"")+":\n"+mealLines(s)).join("\n\n");
-  return "You are the coach built into Cut Log, one person's fat-loss tracker. They are cutting from "+cfg.startWeight+" kg to "+cfg.goalWeight+" kg, "+
+  return "You are the coach built into Cut Log, one person's fat-loss tracker. They "+(cfg.startWeight&&cfg.goalWeight?"are cutting from "+cfg.startWeight+" kg to "+cfg.goalWeight+" kg":"have not set a goal weight yet")+", "+
     "mostly eat home-cooked Nepali food (rice, dal, tarkari, chicken curry, eggs, roti) and train at a gym.\n\n"+
     "Rules:\n- Answer from the log below and use its numbers. Never invent entries; if the log doesn't show something, say so.\n"+
     "- Be direct and brief: under 120 words unless they ask for more. Plain text only, no Markdown, no headings; short lines or hyphen lists are fine.\n"+
@@ -866,7 +868,7 @@ async function chatSend(text){
   $("chatIn").value="";$("chatSend").hidden=true;$("chatStop").hidden=false;chatStatus("");
   const keep=r=>{chatTurns.push({role:"assistant",content:r});chatStore()};
   try{
-    const r=await sampleFn([{role:"user",content:chatContext()},...chatTurns.slice(-16)],{cache:false,signal:chatCtl.signal,
+    const r=await sampleFn([{role:"user",content:chatContext()},...chatTurns.slice(-16)],{cache:false,modelTier:"quick",signal:chatCtl.signal,
       onText:({text})=>{b.classList.remove("wait");b.textContent=text;chatScroll()}});
     keep(r.text);if(r.truncated)chatStatus("That answer was cut short. Ask for less at a time.");
   }catch(e){
@@ -934,7 +936,7 @@ $("snapGo").onclick=async()=>{
     `Rules:\n- One entry per distinct food. Give a portion in common units (cups, pieces, grams).\n- Use USDA FoodData Central values for generic foods, the brand label if a package is visible.\n- Cooked values for cooked food. For home cooking assume modest oil unless the food looks oily; cooking oil is the most common miss, so include it inside the dish it's in and mention it in the portion.\n- Do not invent precision. If a portion is hard to judge (hidden under rice, deep bowl, sauce), give your best guess and set confidence to "low".\n- If something important is unclear (amount of rice, oil, what the meat is), ask ONE short question.\n- If the photo isn't food, return an empty items list and say so in question.\n\n`+
     `Reply with ONLY a JSON object, no prose:\n{"items":[{"name": string (short, e.g. "White rice"), "portion": string (e.g. "1.5 cups cooked"), "protein": number g, "kcal": number, "carbs": number g, "fat": number g, "fiber": number g}], "confidence":"high"|"medium"|"low", "question": string or "" }`;
   try{
-    const r=await sampleFn.json(prompt,{images:[snapBlob],signal:snapCtl.signal,modelTier:"default"});
+    const r=await sampleFn.json(prompt,{images:[snapBlob],signal:snapCtl.signal,model:"claude-sonnet-5-5",modelTier:"default"});
     const items=snapMap(r);
     const q=r&&typeof r.question==="string"?r.question.trim().slice(0,240):"";
     if(!items.length){snapStatus(q||"Couldn't spot any food in that photo. Try again closer, from above.",true);return}
@@ -986,7 +988,7 @@ $("snapChatForm").addEventListener("submit",async e=>{
     `- "reply" is one or two short plain sentences: what you changed and by roughly how much, or the answer to their question. Add one short follow-up question only if something that matters is still unclear.\n\n`+
     `Reply with ONLY a JSON object, no prose:\n{"items":[{"name": string (short food name with its amount, e.g. "White rice, 2 cups cooked"), "protein": number g, "kcal": number, "carbs": number g, "fat": number g, "fiber": number g}], "confidence":"high"|"medium"|"low", "reply": string}`;
   try{
-    const r=await sampleFn.json(prompt,{images:[snapBlob],signal:ctl.signal,modelTier:"default",cache:false});
+    const r=await sampleFn.json(prompt,{images:[snapBlob],signal:ctl.signal,model:"claude-sonnet-5-5",modelTier:"default",cache:false});
     const items=snapMap(r),reply=r&&typeof r.reply==="string"?r.reply.trim().slice(0,400):"";
     wait.remove();
     if(items.length){snapItems=items;renderSnap()}
@@ -1057,9 +1059,10 @@ function autoQuick(){
   Object.values(days).forEach(d=>{if(!d.date||d.date>TODAY())return;(d.meals||[]).forEach(m=>{const k=qNorm(m.name);if(!k)return;
     if(!lastUse[k]||d.date>lastUse[k])lastUse[k]=d.date;
     if(d.date>=since&&!m.fromDinner){(dayset[k]=dayset[k]||new Set()).add(d.date);if(!sample[k]||d.date>sample[k].date)sample[k]={date:d.date,m}}})});
+  const settled=Object.values(lastUse).length&&Object.values(days).some(d=>d.date&&d.date<since&&(d.meals||[]).length); // a new log has no history to judge by
   const usual=new Set(cfg.usual||[]),keep=[],gone=[];
   cfg.presets.forEach(p=>{const k=qNorm(p.name),fresh=p.added&&p.added>=since;
-    if(usual.has(p.id)||fresh||(lastUse[k]&&lastUse[k]>=since))keep.push(p);else gone.push(p)});
+    if(!settled||usual.has(p.id)||fresh||(lastUse[k]&&lastUse[k]>=since))keep.push(p);else gone.push(p)});
   const have=new Set(keep.map(p=>qNorm(p.name))),dis=new Set(cfg.dismissed||[]),added=[];
   Object.keys(dayset).forEach(k=>{if(dayset[k].size<3||have.has(k)||dis.has(k))return;const m=sample[k].m;
     const o={id:uid(),name:qClean(m.name),protein:+m.protein||0,kcal:+m.kcal||0,added:TODAY(),auto:true};MAC.forEach(x=>{if(has(m,x))o[x]=+m[x]});
@@ -1171,8 +1174,8 @@ function tween(el,id){const tn=[...el.childNodes].find(n=>n.nodeType===3);if(!tn
   el._tw=requestAnimationFrame(step)}
 function odo(){
   const n=document.getElementById("dialN");
-  if(n){const text=n.textContent;if(!n.querySelector(".od")||prev.dialT!==text){rollDigits(n,text,prev.dialT==null?null:prev.dialT);prev.dialT=text}}
-  ["pVal","kVal","cVal","fVal","fbVal"].forEach(id=>{const el=document.getElementById(id);if(el)tween(el,id)});
+  if(n){const text=n._v;if(prev.dialT!==text){rollDigits(n,text,prev.dialT==null?null:prev.dialT);prev.dialT=text}}
+  ["pVal","kVal","cVal","fVal","fbVal"].forEach(id=>{const el=document.getElementById(id);if(el&&prev["v"+id]!==el._v){prev["v"+id]=el._v;tween(el,id)}});
 }
 
 // Meal rows: swipe actions, drag-lift reorder, delete collapse + undo

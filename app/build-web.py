@@ -20,6 +20,10 @@ k = body.rfind("</style>", 0, j) + len("</style>")
 html = head + body[:k] + "</head><body>" + body[k:] + "</body></html>"
 
 for old, new in [
+    # new users start without the owner's own weights and usual foods
+    ('startWeight:79.5,goalWeight:69,', 'startWeight:0,goalWeight:0,'),
+    ('usual:["eggs","shake"],', 'usual:[],'),
+    ('Goal <b>69 kg</b>', ''),
     ("allow it from the artifact's Permissions menu", "open Settings → AI connection and add your API key"),
     ("Allow it from the artifact's Permissions menu.", "Open Settings → AI connection and add your API key."),
     ("Sign in to Claude again, then send your question.", "Your API key was rejected. Check it in Settings → AI connection."),
@@ -43,6 +47,8 @@ for old, new in [
     ("or fix the numbers by hand.\",true)", "or fix the numbers by hand.\"+AIERR(err,true),true)"),
     ("Couldn't get an answer just now. Tap Send to try again.\",true)", "Couldn't get an answer just now. Tap Send to try again.\"+AIERR(err),true)"),
 ]:
+    if old not in html:
+        raise SystemExit("build-web: text to replace not found: " + old[:80])
     html = html.replace(old, new)
 
 (out / "index.html").write_text(html, encoding="utf-8")
