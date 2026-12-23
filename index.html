@@ -49,7 +49,7 @@ button{cursor:pointer}
 .meter .val{font-size:34px;font-weight:700;line-height:1.05}
 .meter .val small{font-size:17px;color:var(--muted);font-weight:500}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .3s}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .9s cubic-bezier(.4,0,.2,1)}
 .bar.ok i{background:var(--good)}
 .meter .hint{font-size:13px;color:var(--muted);margin-top:4px}
 .macros{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;border-top:1px solid var(--line);padding-top:14px}
@@ -158,7 +158,7 @@ svg text{fill:var(--muted);font-family:var(--body);font-size:11px}
   .hist{font-size:13px}
   .hist th,.hist td{padding:6px 4px}
 }
-@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.bar i,#arcP,#arcK{transition:none!important}}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .actbtn{display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:10px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .actbtn.health{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -214,6 +214,8 @@ body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .morechip{background:none;color:var(--muted);border-style:dashed}
 .body3 label:has(#stepsIn){display:none}
 .moretoggle{width:100%;background:none;border:1px dashed var(--line);border-radius:10px;padding:11px;color:var(--muted);font-weight:600}
+#arcP,#arcK{stroke-dasharray:0 100;transition:stroke-dasharray 1.3s cubic-bezier(.4,0,.2,1),opacity .4s,stroke .4s}
+#arcK{transition-delay:.12s}
 /* ---- Motion: theme wipe, odometer, decoder, toasts, swipe, drag lift, delete collapse ---- */
 html[data-theme="light"]:root:not(#z){color-scheme:light;--bg:#EEF1F4;--surface:#FFFFFF;--ink:#141A22;--muted:#5B6673;--line:#DCE1E6;--accent:#B5690A;--accent-soft:#FBEAD2;--good:#0F7C6C;--good-soft:#D6EFEA;--warn:#B3261E;--prot:#C97A0C;--cal:#0F8C79}
 html[data-theme="light"] input[type=text],html[data-theme="light"] input[type=number],html[data-theme="light"] textarea{background:#F3F5F7;border-color:#DCE1E6}
@@ -394,6 +396,7 @@ html[data-theme="light"] .iconbtn,html[data-theme="light"] .today{background:#ff
   <section class="panel">
     <h2>Eaten</h2>
     <div class="meals" id="meals"></div>
+    <button class="ghost" id="copyYest" type="button" hidden>Copy yesterday's meals</button>
   </section>
 
   <section class="panel" id="chatPanel">
@@ -592,8 +595,8 @@ function render(){
   $("kHint").textContent=t.k>G.kcal?(t.k-G.kcal).toLocaleString()+" kcal over":((G.kcal-t.k).toLocaleString()+" kcal left");
   $("kHint").style.color=t.k>G.kcal?"var(--warn)":"";
   {const pP=Math.min(100,G.protein?t.p/G.protein*100:0),kP=Math.min(100,G.kcal?t.k/G.kcal*100:0),aP=$("arcP"),aK=$("arcK");
-   aP.setAttribute("stroke-dasharray",pP+" 100");aP.style.opacity=pP?1:0;
-   aK.setAttribute("stroke-dasharray",kP+" 100");aK.style.opacity=kP?1:0;aK.style.stroke=t.k>G.kcal?"var(--warn)":"";
+   requestAnimationFrame(()=>{aP.style.strokeDasharray=pP+" 100";aP.style.opacity=pP?1:0;aK.style.strokeDasharray=kP+" 100";aK.style.opacity=kP?1:0});
+   aK.style.stroke=t.k>G.kcal?"var(--warn)":"";
    const left=G.kcal-t.k;$("dialN").textContent=Math.abs(left).toLocaleString();$("dialL").textContent=left>=0?"kcal left":"kcal over";
    $("dialN").style.color=left<0?"var(--warn)":""}
   // macros
@@ -639,6 +642,7 @@ function render(){
     row.querySelector(".n").appendChild(dn);
     const x=document.createElement("button");x.className="x";x.setAttribute("aria-label","Remove "+m.name);x.textContent="×";
     x.onclick=()=>{d.meals=d.meals.filter(z=>z.id!==m.id);saveDay(cur)};row.appendChild(x);ml.appendChild(row)});
+  {const b=$("copyYest");b.hidden=(d.meals||[]).length>0||!(day(addDays(cur,-1)).meals||[]).length}
   setIf($("wIn"),d.weight??"");setIf($("waistIn"),d.waist??"");setIf($("stepsIn"),d.steps??"");
   {const hl=$("toHealth");hl.disabled=!(d.meals||[]).length;
    const pl={date:cur+"T20:00:00",kcal:t.k,protein:t.p,carbs:t.c,fat:t.f,fiber:t.fb};
@@ -651,6 +655,8 @@ function setIf(el,v){if(document.activeElement!==el)el.value=v}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
 function weighins(){return Object.values(days).filter(d=>d.weight).sort((a,b)=>a.date<b.date?-1:1)}
+function streak(){let n=0,s=TODAY();if(!(day(s).meals||[]).length)s=addDays(s,-1);
+  while((day(s).meals||[]).length){n++;s=addDays(s,-1)}return n}
 function renderStats(){
   const w=weighins(),last=w.length?+w[w.length-1].weight:null;
   const lost=last!=null?r1(cfg.startWeight-last):null, left=last!=null?r1(last-cfg.goalWeight):null;
@@ -666,6 +672,7 @@ function renderStats(){
   ];
   $("stats").innerHTML=s.map(([l,v,c])=>'<div class="stat"><div class="v num '+c+'">'+v+'</div><div class="l">'+l+'</div></div>').join("")+
     '<div class="stat"><div class="v num">'+gym+'</div><div class="l">Gym days, last 7</div></div>'+
+    '<div class="stat"><div class="v num">'+streak()+'</div><div class="l">Day logging streak</div></div>'+
     '<div class="stat"><div class="v num '+(stN&&stSum/stN>=T().steps?"down":(stN?"up":""))+'">'+(stN?Math.round(stSum/stN).toLocaleString():"–")+'</div><div class="l">Steps/day, last 7 · goal '+T().steps.toLocaleString()+'</div></div>'+
     '<div class="stat"><div class="v num">'+(waist?waist+" cm":"–")+'</div><div class="l">Latest waist</div></div>';
 }
@@ -729,6 +736,8 @@ function renderSettings(){
     list.appendChild(r)});
 }
 
+$("copyYest").onclick=()=>{const y=day(addDays(cur,-1)),d=day(cur);if(!(y.meals||[]).length)return;
+  d.meals=(d.meals||[]).concat(y.meals.map(mealOf));days[cur]=d;saveDay(cur);if(window.toast)toast("Copied "+y.meals.length+" meal"+(y.meals.length>1?"s":"")+" from yesterday")};
 $("prev").onclick=()=>{cur=addDays(cur,-1);render()};
 $("next").onclick=()=>{if(cur<TODAY()){cur=addDays(cur,1);render()}};
 $("todayBtn").onclick=()=>{cur=TODAY();render()};
