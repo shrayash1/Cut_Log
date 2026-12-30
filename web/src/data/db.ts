@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Collection, DataOf, Row } from '../core/types'
+import type { Collection, DataOf, DayInfo, Row } from '../core/types'
 import { idb } from './idb'
 
 export type LocalRow = Row & { dirty: 0 | 1; date?: string }
@@ -24,6 +24,10 @@ export async function put<C extends Collection>(collection: C, id: string, data:
   // never step backwards if the clock does
   await db.rows.put(toLocal({ collection, id, data, updatedAt: Math.max(Date.now(), (old?.updatedAt ?? 0) + 1), deleted: 0 } as Row, 1))
   listeners.forEach(f => f())
+}
+/** Changes some fields of a day (steps, training) and leaves the others alone. */
+export async function patchDay(date: string, p: Partial<DayInfo>) {
+  await db.transaction('rw', db.rows, async () => { await put('day', date, { ...(await one('day', date)), date, ...p }) })
 }
 export async function remove(collection: Collection, id: string) {
   const r = await db.rows.get([collection, id])

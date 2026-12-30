@@ -1,6 +1,6 @@
 import { addDays, lastDays } from './dates'
 import { sumEntries } from './nutrition'
-import type { Entry, Targets, Weight } from './types'
+import type { DayInfo, Entry, Targets, Weight } from './types'
 
 export interface WeekReport {
   days: { date: string; kcal: number; protein: number; logged: boolean }[]
@@ -34,6 +34,19 @@ export function weekReport(entries: Entry[], weights: Weight[], targets: Targets
     proteinDays: logged.filter(d => d.protein >= targets.protein).length,
     weightChange: ws.length > 1 ? ws.at(-1)!.kg - ws[0]!.kg : null,
   }
+}
+export interface HistoryDay { date: string; logged: boolean; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null; kg: number | null; steps: number | null; training: 'gym' | 'rest' | null; proteinHit: boolean }
+const COLUMNS = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'kg', 'steps'] as const
+/** The last `n` days, newest first. Unknown values stay null, so they never read as zero or pull an average down. */
+export function history(entries: Entry[], weights: Weight[], days: DayInfo[], targets: Targets, end: string, n: number) {
+  const byDay = new Map<string, Entry[]>(), kg = new Map(weights.map(w => [w.date, w.kg])), info = new Map(days.map(d => [d.date, d]))
+  for (const e of entries) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e])
+  const rows = lastDays(end, n).reverse().map((date): HistoryDay => {
+    const es = byDay.get(date), t = es && sumEntries(es), d = info.get(date)
+    return { date, logged: !!t, kcal: t?.kcal ?? null, protein: t?.protein ?? null, carbs: t?.carbs ?? null, fat: t?.fat ?? null, fiber: t?.fiber ?? null, kg: kg.get(date) ?? null, steps: d?.steps ?? null, training: d?.training ?? null, proteinHit: !!t && t.protein >= targets.protein }
+  })
+  const average = Object.fromEntries(COLUMNS.map(k => { const known = rows.filter(r => r[k] != null), over = known.filter(r => r.date < end); return [k, avg((over.length ? over : known).map(r => r[k]!))] })) as Record<(typeof COLUMNS)[number], number | null>
+  return { days: rows, average, logged: rows.filter(r => r.logged).length, proteinDays: rows.filter(r => r.proteinHit).length, gymDays: rows.filter(r => r.training === 'gym').length }
 }
 /** Average of the week up to each weigh-in, weighted towards the newest, which hides day-to-day water swings without lagging behind. */
 export function weightTrend(weights: Weight[]) {

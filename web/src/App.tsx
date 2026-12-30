@@ -41,7 +41,7 @@ export default function App() {
         {!online && <p role="status" className="mb-4 flex items-center justify-center gap-2 rounded-full bg-plate px-4 py-2 text-sm font-medium"><WifiOff size={16} aria-hidden />Offline. Your diary still works and saves here.</p>}
         {account.status === 'conflict' && tab !== 'profile' && <a href="#profile" className="mb-4 block rounded-full bg-accent px-4 py-2.5 text-center font-semibold text-on-accent">Choose what to keep to finish signing in</a>}
         <Suspense fallback={<p className="pulse-soft py-20 text-center text-soft">Drawing your charts</p>}>
-          {tab === 'today' && <Today date={date} setDate={setDate} />}{tab === 'scan' && <Scan date={date} done={() => { location.hash = 'today' }} />}{tab === 'progress' && <Progress />}{tab === 'coach' && <Coach />}{tab === 'profile' && <Profile />}
+          {tab === 'today' && <Today date={date} setDate={setDate} />}{tab === 'scan' && <Scan date={date} done={() => { location.hash = 'today' }} />}{tab === 'progress' && <Progress onOpen={d => { setDate(d); location.hash = 'today' }} />}{tab === 'coach' && <Coach />}{tab === 'profile' && <Profile />}
         </Suspense>
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgb(var(--bar)/.88)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:border-t-0 lg:border-r lg:bg-plate lg:sticky lg:top-0 lg:order-1 lg:h-dvh lg:w-60 lg:shrink-0">

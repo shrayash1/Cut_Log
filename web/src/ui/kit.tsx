@@ -7,9 +7,9 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 export const fmt = (n: number, d = 0) => n.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 })
 
 /** Page heading. The scrambled letters are drawn over the real ones, so nothing moves and screen readers get plain text. */
-export function Title({ children }: { children: string }) {
+export function Title({ children, fit }: { children: string; fit?: boolean }) {
   const s = useDecode(children), on = s !== children
-  return <h1 className="relative text-[2.4rem]"><span className={cx(on && 'opacity-0')}>{children}</span>{on && <span aria-hidden className="absolute inset-0 overflow-visible">{s}</span>}</h1>
+  return <h1 className={cx('relative', fit ? 'text-[clamp(1.6rem,8.4vw,2.4rem)] whitespace-nowrap' : 'text-[2.4rem]')}><span className={cx(on && 'opacity-0')}>{children}</span>{on && <span aria-hidden className="absolute inset-0 overflow-visible">{s}</span>}</h1>
 }
 /** Digits that roll like an odometer. Keyed from the right, so units stay units when the length changes. */
 export function Roll({ value }: { value: string }) {

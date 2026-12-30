@@ -74,7 +74,7 @@ export interface ReminderPrefs {
 export interface HabitFix { since?: string; set: Partial<Record<Meal, { weekday: number; weekend: number }>> }
 export interface ReminderEvent { date: string; kind: ReminderKind; at: number; outcome: 'opened' | 'snoozed' | 'dismissed' | 'ignored' | 'logged' }
 export interface Weight { date: string; kg: number }
-export interface DayInfo { date: string; steps?: number }
+export interface DayInfo { date: string; steps?: number; training?: 'gym' | 'rest' }
 
 /** Tape measurements in centimetres, or a rough range read from a photo. The photo itself is never kept. */
 export interface Body { date: string; girths: Girths; photo?: { low: number; high: number } }
@@ -100,6 +100,9 @@ export interface Profile {
   /** how the household cooks, for meal ideas */
   kitchen?: { styles: Style[]; people: number }
   hideScore?: boolean
+  stepGoal?: number
+  /** unit for tape measurements */
+  tape?: 'cm' | 'in'
 }
 
 /** One synced row. The local store and the server table have the same shape. */
@@ -117,6 +120,8 @@ export interface DataOf {
   body: Body
 }
 export type Collection = keyof DataOf
+/** Every kind of row, for backups and sync. The type makes a missing one a build error. */
+export const COLLECTIONS = Object.keys({ entry: 1, meal: 1, weight: 1, day: 1, profile: 1, water: 1, watergoal: 1, notify: 1, habits: 1, nudge: 1, body: 1 } satisfies Record<Collection, 1>) as Collection[]
 export interface Row<C extends Collection = Collection> {
   collection: C
   id: string

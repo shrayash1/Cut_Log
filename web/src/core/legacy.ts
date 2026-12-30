@@ -42,13 +42,16 @@ export function parseLegacy(input: unknown): Row[] {
     })
     const kg = num(d.weight), steps = num(d.steps)
     if (kg) rows.push({ collection: 'weight', id: date, data: { date, kg }, updatedAt: at, deleted: 0 })
-    if (steps) rows.push({ collection: 'day', id: date, data: { date, steps }, updatedAt: at, deleted: 0 })
+    const training = d.training === 'gym' || d.training === 'rest' ? d.training : undefined, waist = num(d.waist)
+    if (steps || training) rows.push({ collection: 'day', id: date, data: { date, ...(steps && { steps }), ...(training && { training }) }, updatedAt: at, deleted: 0 })
+    if (waist) rows.push({ collection: 'body', id: date, data: { date, girths: { waist } }, updatedAt: at, deleted: 0 })
   }
   const c = obj(config), t = obj(c.targets)
   if (Object.keys(c).length) {
     const p: Profile = emptyProfile()
     const kcal = num(t.kcal) || p.targets.kcal, protein = num(t.protein) || p.targets.protein, fat = num(t.fat) || p.targets.fat
     p.targets = { kcal, protein, fat, fiber: num(t.fiber) || p.targets.fiber, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) }
+    if (num(t.steps)) p.stepGoal = num(t.steps)
     p.startKg = num(c.startWeight) || undefined; p.goalKg = num(c.goalWeight) || undefined
     if (p.startKg && p.goalKg) p.goal = p.goalKg < p.startKg ? 'lose' : p.goalKg > p.startKg ? 'gain' : 'maintain'
     rows.push({ collection: 'profile', id: 'me', data: p, updatedAt: 1, deleted: 0 })

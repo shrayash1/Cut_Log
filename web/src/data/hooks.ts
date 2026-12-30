@@ -6,6 +6,8 @@ import { defaultWater } from '../core/water'
 import { all, between, one } from './db'
 export const useWater = (from: string, to: string) => useLiveQuery(() => between('water', from, to), [from, to])
 export const useWaterGoal = () => useLiveQuery(async () => (await one('watergoal', 'me')) ?? defaultWater(), [])
+export const useDays = (from: string, to: string) => useLiveQuery(() => between('day', from, to), [from, to])
+export const useBody = () => useLiveQuery(async () => (await all('body')).sort((a, b) => a.date.localeCompare(b.date)), [])
 /** undefined while loading, null when the person hasn't set anything up. */
 export const useProfile = (): Profile | null | undefined => useLiveQuery(async () => (await one('profile', 'me')) ?? null, [])
 export const useTargets = () => (useProfile() ?? emptyProfile()).targets

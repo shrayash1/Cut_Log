@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Flame, Plus } from 'lucide-react'
 import { MEALS, type Entry, type Meal } from '../core/types'
 import { addDays, dayLabel, isoDate, parseDate } from '../core/dates'
@@ -7,9 +7,11 @@ import { sumEntries } from '../core/nutrition'
 import { streak } from '../core/report'
 import { type Doc, put, remove, uid } from '../data/db'
 import { useEntries, useTargets } from '../data/hooks'
-import { Count, cx, fmt, IconButton, Title, toast } from '../ui/kit'
-import { DateDot, DayPlate, MacroKey, MEAL_NAME } from '../ui/Plate'
+import { Count, cx, fmt, IconButton, Sheet, Title, toast } from '../ui/kit'
+import { DateDot, DayPlate, MEAL_NAME, NutrientRow } from '../ui/Plate'
+import { StepsRow, TrainingRow } from './Day'
 import { AddSheet, EntrySheet, log } from './entry'
+import { NutritionTable } from './food'
 import { MealRow } from './MealRow'
 import { QuickPanel } from './Quick'
 import { WaterRow } from './Water'
@@ -30,9 +32,25 @@ function WeekStrip({ date, onPick, entries, target }: { date: string; onPick: (d
     </div>
   )
 }
+/** Sizes the plate so it and the nutrients under it end above the tab bar, whatever the phone and whatever is shown above them. */
+function useFit() {
+  const box = useRef<HTMLElement>(null), [px, setPx] = useState<number>()
+  useLayoutEffect(() => {
+    const fit = () => {
+      const s = box.current, nav = document.querySelector('nav'); if (!s || !nav) return
+      if (matchMedia('(min-width: 64rem)').matches) return setPx(undefined)
+      const plate = s.firstElementChild as HTMLElement, rest = s.offsetHeight - plate.offsetHeight, top = s.getBoundingClientRect().top + scrollY
+      // the scan button stands 34px above the bar
+      setPx(Math.round(Math.min(416, s.offsetWidth + 24, Math.max(210, nav.getBoundingClientRect().top - 34 - top - rest))))
+    }
+    fit(); const ro = new ResizeObserver(fit); ro.observe(document.getElementById('main')!); addEventListener('resize', fit); void document.fonts.ready.then(fit)
+    return () => { ro.disconnect(); removeEventListener('resize', fit) }
+  }, [])
+  return { box, px }
+}
 export default function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const today = isoDate(), t = useTargets(), near = useEntries(addDays(date, -7), addDays(date, 6)), long = useEntries(addDays(today, -120), today)
-  const [adding, setAdding] = useState<Meal | null>(null), [open, setOpen] = useState<Doc<'entry'> | null>(null), [seg, setSeg] = useState<Meal | null>(null), [over, setOver] = useState<Meal | null>(null), list = useRef<HTMLDivElement>(null)
+  const [adding, setAdding] = useState<Meal | null>(null), [open, setOpen] = useState<Doc<'entry'> | null>(null), [seg, setSeg] = useState<Meal | null>(null), [over, setOver] = useState<Meal | null>(null), list = useRef<HTMLDivElement>(null), [all, setAll] = useState(false), { box, px } = useFit()
   const day = (near ?? []).filter(e => e.date === date).sort((a, b) => a.loggedAt - b.loggedAt), sum = sumEntries(day), before = (near ?? []).filter(e => e.date === addDays(date, -1))
   const run = streak(new Set((long ?? []).map(e => e.date)), today), go = (d: string) => { if (d <= today) { setDate(d); setSeg(null) } }
   async function copyYesterday() {
@@ -49,7 +67,7 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
   return (
     <div>
       <header className="flex items-center justify-between gap-2">
-        <Title>{dayLabel(date)}</Title>
+        <Title fit>{dayLabel(date)}</Title>
         <div className="flex items-center">
           {run > 1 && <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-plate py-1.5 pr-3 pl-2 text-[15px] font-semibold" title="Days in a row with food logged"><Flame size={18} className="text-accent-text" fill="currentColor" aria-hidden />{run}<span className="sr-only"> days in a row</span></span>}
           <IconButton label="Previous day" onClick={() => go(addDays(date, -1))}><ChevronLeft /></IconButton>
@@ -60,13 +78,13 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
       </header>
       <div className="mt-3"><WeekStrip date={date} onPick={go} entries={near ?? []} target={t.kcal} /></div>
       <div className="lg:mt-4 lg:grid lg:grid-cols-[25rem_1fr] lg:items-start lg:gap-14">
-        <section aria-label="Calories and macros" className="mt-5 lg:sticky lg:top-8">
-          <div className="-mx-3"><DayPlate key={date} entries={day} targets={t} selected={seg} onSelect={setSeg} /></div>
-          <div className="mt-8"><MacroKey now={sum} targets={t} /></div>
+        <section ref={box} aria-label="Calories and nutrients" className="mt-3 lg:sticky lg:top-8 lg:mt-5">
+          <div className="-mx-3 lg:mx-0" style={{ width: px, marginInline: px && 'auto', translate: px && px > (box.current?.offsetWidth ?? 0) ? '-12px' : undefined }}><DayPlate key={date} entries={day} targets={t} selected={seg} onSelect={setSeg} /></div>
+          <div className="mt-4 lg:mt-8"><NutrientRow now={sum} targets={t} onOpen={() => setAll(true)} /></div>
           {sum.unknown > 0 && <p className="mt-4 text-center text-sm text-soft">{sum.unknown} {sum.unknown === 1 ? 'food has' : 'foods have'} no nutrition yet, so the real total is higher.</p>}
         </section>
         <div className="mt-7 lg:mt-5">
-          <div className="mb-5 grid gap-3"><QuickPanel date={date} entries={long ?? []} /><WaterRow date={date} /></div>
+          <div className="mb-5 grid gap-3"><QuickPanel date={date} entries={long ?? []} /><div className="panel divide-y divide-line overflow-hidden"><WaterRow date={date} /><TrainingRow date={date} /><StepsRow date={date} /></div></div>
           {near && !day.length && before.length > 0 && <button type="button" onClick={() => void copyYesterday()} className="mb-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-full border border-dashed border-soft/50 px-5 text-left font-semibold">Copy the day before<span className="num text-lg">{fmt(sumEntries(before).kcal)} kcal</span></button>}
           <div ref={list}>{MEALS.map(m => {
             const es = day.filter(e => e.meal === m), k = sumEntries(es).kcal
@@ -84,6 +102,7 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
           })}</div>
         </div>
       </div>
+      {all && <Sheet title={`Nutrients, ${dayLabel(date).toLowerCase()}`} onClose={() => setAll(false)}>{day.length ? <NutritionTable items={day.flatMap(e => e.items)} /> : <p className="text-soft">Nothing logged yet.</p>}</Sheet>}
       {adding && <AddSheet date={date} meal={adding} onClose={() => setAdding(null)} />}
       {open && <EntrySheet key={open.id} entry={open} onClose={() => setOpen(null)} />}
     </div>

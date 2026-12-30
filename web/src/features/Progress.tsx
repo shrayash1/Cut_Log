@@ -4,7 +4,8 @@ import { emptyProfile, goalProgress } from '../core/goals'
 import { addDays, isoDate, parseDate } from '../core/dates'
 import { weekReport, weightTrend } from '../core/report'
 import { put } from '../data/db'
-import { useEntries, useProfile, useWeights } from '../data/hooks'
+import { useDays, useEntries, useProfile, useWeights } from '../data/hooks'
+import { History } from './History'
 import { Button, cx, fmt, Notice, Segments, Title, toast } from '../ui/kit'
 
 const tick = { fill: 'var(--soft)', fontSize: 13 }, short = (d: string) => parseDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -13,8 +14,8 @@ const kg = (n: number) => `${fmt(n, 1)} kg`
 const signed = (n: number) => (Math.abs(n) < 0.05 ? 'no change' : `${n > 0 ? 'up' : 'down'} ${kg(Math.abs(n))}`)
 type Range = '30' | '90' | 'all'
 
-export default function Progress() {
-  const today = isoDate(), p = useProfile() ?? emptyProfile(), weights = useWeights(), entries = useEntries(addDays(today, -13), today)
+export default function Progress({ onOpen }: { onOpen: (date: string) => void }) {
+  const today = isoDate(), p = useProfile() ?? emptyProfile(), weights = useWeights(), entries = useEntries(addDays(today, -13), today), gym = (useDays(addDays(today, -6), today) ?? []).filter(d => d.training === 'gym').length
   const [range, setRange] = useState<Range>('90'), [w, setW] = useState(''), [on, setOn] = useState(today)
   if (!weights || !entries) return <Title>Progress</Title>
   const trend = weightTrend(weights).filter(x => range === 'all' || x.date > addDays(today, -Number(range))), last = weights.at(-1), start = p.startKg ?? weights[0]?.kg
@@ -66,12 +67,13 @@ export default function Progress() {
           <p className="mt-1 text-sm text-soft">The dashed line is your {fmt(t.kcal)} kcal target.</p>
           <dl className="mt-4 divide-y divide-line">
             {([['Average calories', r.avgKcal == null ? 'None yet' : `${fmt(r.avgKcal)} kcal`, r.avgKcal != null && r.prevKcal != null ? `${fmt(Math.abs(r.avgKcal - r.prevKcal))} ${r.avgKcal < r.prevKcal ? 'less' : 'more'} than the week before` : ''], ['Average protein', r.avgProtein == null ? 'None yet' : `${fmt(r.avgProtein)} g`, `target ${t.protein} g`],
-              ['Protein target met', `${r.proteinDays} of ${r.loggedDays} days`, ''], ['Weight this week', r.weightChange == null ? 'Needs two weigh-ins' : signed(r.weightChange), '']] as const).map(([k, v, sub]) => (
+              ['Protein target met', `${r.proteinDays} of ${r.loggedDays} days`, ''], ['Weight this week', r.weightChange == null ? 'Needs two weigh-ins' : signed(r.weightChange), ''], ['Gym days', String(gym), '']] as const).map(([k, v, sub]) => (
               <div key={k} className="flex items-baseline justify-between gap-4 py-3"><dt>{k}{sub && <span className="block text-sm text-soft">{sub}</span>}</dt><dd className={cx('text-right text-lg', /\d/.test(v) ? 'num' : 'text-soft')}>{v}</dd></div>))}
           </dl>
           {r.loggedDays > 0 && <p className="mt-2 text-sm text-soft">Averages use the {r.loggedDays === 1 ? 'one day' : `${r.loggedDays} days`} you logged. Today joins in once it's over, and empty days are skipped, not counted as zero.</p>}
         </section>
       </div>
+      <History onOpen={onOpen} />
     </div>
   )
 }

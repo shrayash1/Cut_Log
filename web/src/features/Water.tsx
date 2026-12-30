@@ -19,7 +19,7 @@ export function WaterRow({ date }: { date: string }) {
   if (!goal || !all) return null
   const { ml, part } = waterDay(all, date, goal.ml), size = goal.sizes[0]?.ml ?? 250
   return (
-    <section aria-label="Water" className="panel flex items-center gap-2 py-2 pr-2 pl-4">
+    <section aria-label="Water" className="flex items-center gap-2 py-1.5 pr-2 pl-4">
       <button type="button" onClick={() => setOpen(true)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left">
         <Droplet size={22} className="shrink-0 text-water" fill="currentColor" aria-hidden />
         <span className="min-w-0 flex-1"><span className="flex items-baseline gap-1.5"><span className="font-medium">Water</span><span className="num ml-auto text-lg"><Count to={ml} /></span><span className="text-sm text-soft">{goal.ml ? `of ${fmt(goal.ml)} ml` : 'ml'}</span></span>

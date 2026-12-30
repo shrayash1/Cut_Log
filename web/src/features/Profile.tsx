@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { ChevronRight, CloudOff } from 'lucide-react'
 import { emptyProfile, suggestTargets } from '../core/goals'
-import { ALLERGENS, DIETS, type Profile as P, type Weight } from '../core/types'
+import { ALLERGENS, type DayInfo, DIETS, type Profile as P, type Weight } from '../core/types'
 import { isoDate } from '../core/dates'
 import { exportAll, put } from '../data/db'
 import { useProfile, useWeights } from '../data/hooks'
@@ -72,7 +72,7 @@ function AccountBlock() {
 }
 function Conflicts() {
   const a = useAccount(), cs = a.conflicts ?? [], [phone, setPhone] = useState<Set<string>>(new Set())
-  const show = (r: (typeof cs)[number]['phone']) => (r.deleted ? 'Deleted' : r.collection === 'profile' ? `${fmt((r.data as P).targets.kcal)} kcal a day` : r.collection === 'weight' ? `${fmt((r.data as Weight).kg, 1)} kg` : r.collection === 'day' ? `${fmt((r.data as { steps?: number }).steps ?? 0)} steps` : (r.data as { name: string }).name)
-  const label = (c: (typeof cs)[number]) => (c.collection === 'profile' ? 'Goals' : c.collection === 'weight' ? `Weight, ${c.id}` : c.collection === 'day' ? `Steps, ${c.id}` : 'Meal')
+  const show = (r: (typeof cs)[number]['phone']) => (r.deleted ? 'Deleted' : r.collection === 'profile' ? `${fmt((r.data as P).targets.kcal)} kcal a day` : r.collection === 'weight' ? `${fmt((r.data as Weight).kg, 1)} kg` : r.collection === 'day' ? [(r.data as DayInfo).training === 'gym' ? 'Gym' : (r.data as DayInfo).training === 'rest' ? 'Rest' : '', (r.data as DayInfo).steps != null ? `${fmt((r.data as DayInfo).steps!)} steps` : ''].filter(Boolean).join(', ') || 'Empty' : (r.data as { name: string }).name)
+  const label = (c: (typeof cs)[number]) => (c.collection === 'profile' ? 'Goals' : c.collection === 'weight' ? `Weight, ${c.id}` : c.collection === 'day' ? `Training and steps, ${c.id}` : 'Meal')
   return <><p className="mb-3 text-[15px]">Your account and this device disagree on {cs.length === 1 ? 'one thing' : `${cs.length} things`}. Pick which to keep. Everything else has been combined.</p><ul className="grid gap-4">{cs.map(c => <li key={c.key}><p className="mb-1 font-medium">{label(c)}</p><Segments label={label(c)} value={phone.has(c.key) ? 'p' : 'a'} options={[['a', `Account: ${show(c.account)}`], ['p', `Device: ${show(c.phone)}`]]} onChange={v => setPhone(s => { const n = new Set(s); v === 'p' ? n.add(c.key) : n.delete(c.key); return n })} /></li>)}</ul><Button kind="main" className="mt-5 w-full" onClick={() => void finishJoin(phone)}>Keep these</Button></>
 }

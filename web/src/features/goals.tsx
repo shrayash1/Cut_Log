@@ -4,7 +4,7 @@ import type { Activity, Goal, Profile, Sex, Targets } from '../core/types'
 import { isoDate } from '../core/dates'
 import { importRows, one, put } from '../data/db'
 import { parseLegacy } from '../core/legacy'
-import type { Row } from '../core/types'
+import { COLLECTIONS, type Row } from '../core/types'
 import { Button, cx, Field, fmt, Notice, Segments, toast } from '../ui/kit'
 
 export const GOALS = [['lose', 'Lose fat'], ['maintain', 'Maintain'], ['gain', 'Build muscle']] as const
@@ -39,7 +39,7 @@ export async function saveGoals({ p, kg }: BodyForm) {
 }
 export async function restore(file: File) {
   const j = JSON.parse(await file.text())
-  const rows: Row[] = j?.app === 'cutlog' && Array.isArray(j.rows) ? j.rows.filter((r: any) => ['entry', 'meal', 'weight', 'day', 'profile'].includes(r?.collection) && typeof r.id === 'string' && r.data && typeof r.data === 'object').map((r: any) => ({ collection: r.collection, id: r.id, data: r.data, updatedAt: Number(r.updatedAt) || 1, deleted: 0 })) : parseLegacy(j)
+  const rows: Row[] = j?.app === 'cutlog' && Array.isArray(j.rows) ? j.rows.filter((r: any) => COLLECTIONS.includes(r?.collection) && typeof r.id === 'string' && r.data && typeof r.data === 'object').map((r: any) => ({ collection: r.collection, id: r.id, data: r.data, updatedAt: Number(r.updatedAt) || 1, deleted: 0 })) : parseLegacy(j)
   return importRows(rows)
 }
 export function RestoreButton({ children, className, onDone }: { children: string; className?: string; onDone?: () => void }) {

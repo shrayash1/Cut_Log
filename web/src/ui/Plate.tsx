@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { Entry, Meal, Nutrients, Targets } from '../core/types'
 import { MEALS } from '../core/types'
-import { sumEntries } from '../core/nutrition'
+import { sumEntries, type Total } from '../core/nutrition'
 import { Count, fmt, Roll } from './kit'
 
+const NUTRIENTS = ['protein', 'carbs', 'fat', 'fiber'] as const, NAME = { protein: 'Protein', carbs: 'Carbs', fat: 'Fat', fiber: 'Fiber' }
 export const MEAL_NAME: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' }
 
 /** Draws from empty on first paint, so the fill eases in. */
@@ -17,7 +18,7 @@ function Arc({ r, width, from, size, color, dim, drawn, gap = 0 }: { r: number; 
 }
 /**
  * The day as a plate. Meals are pieces of the rim, sized by their calories; tap one to see that meal.
- * Protein, carbs and fat are the thin painted lines inside the rim, each closing as its target is met.
+ * Protein, carbs, fat and fiber are the thin painted lines inside the rim, each closing as its target is met.
  */
 export function DayPlate({ entries, targets, selected, onSelect }: { entries: Entry[]; targets: Targets; selected: Meal | null; onSelect: (m: Meal | null) => void }) {
   const drawn = useDrawn(), target = targets.kcal
@@ -27,12 +28,12 @@ export function DayPlate({ entries, targets, selected, onSelect }: { entries: En
   const arcs = MEALS.map(m => { const size = (by[m].kcal / whole) * 100, from = at; at += size; return { m, from, size } })
   const show = selected && by[selected].kcal > 0 ? selected : null, macros = show ? by[show] : sumEntries(entries)
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[26rem]">
+    <div className="@container relative mx-auto aspect-square w-full max-w-[26rem]">
       <svg viewBox="-150 -150 300 300" className="size-full overflow-visible" role="group" aria-label={`${fmt(total)} of ${fmt(target)} kilocalories eaten`}>
         <circle r="149" fill="var(--plate)" style={{ filter: 'drop-shadow(0 16px 20px rgb(var(--shade) / .17))' }} />
         <circle r="129" fill="none" stroke="var(--sunk)" strokeWidth="24" />
         {arcs.map(a => <Arc key={a.m} r={129} width={24} from={a.from} size={a.size} color={`var(--${a.m})`} dim={!!show && show !== a.m} drawn={drawn} gap={0.5} />)}
-        {(['protein', 'carbs', 'fat'] as const).map((k, i) => { const r = 107 - i * 8.5; return <g key={k}><circle r={r} fill="none" stroke="var(--sunk)" strokeWidth="3.6" /><Arc r={r} width={3.6} from={0} size={Math.min(1, macros[k] / Math.max(1, targets[k])) * 100} color={`var(--${k})`} drawn={drawn} /></g> })}
+        {NUTRIENTS.map((k, i) => { const r = 108 - i * 7.5; return <g key={k}><circle r={r} fill="none" stroke="var(--sunk)" strokeWidth="3.6" /><Arc r={r} width={3.6} from={0} size={Math.min(1, (macros[k] ?? 0) / Math.max(1, targets[k])) * 100} color={`var(--${k})`} drawn={drawn} /></g> })}
         {total > target && <line y1="-145" y2="-113" stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" transform={`rotate(${(target / whole) * 360})`} />}
         {arcs.filter(a => a.size > 0).map(a => (
           <circle key={a.m} r="131" fill="none" stroke="transparent" strokeWidth="36" pathLength={100} strokeDasharray={`${a.size} 100`} transform={`rotate(${-90 + a.from * 3.6})`} pointerEvents="stroke"
@@ -41,20 +42,23 @@ export function DayPlate({ entries, targets, selected, onSelect }: { entries: En
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-        <span className="num text-[clamp(4rem,22vw,5.6rem)] leading-none font-extrabold tracking-tight"><Roll value={fmt(show ? by[show].kcal : Math.abs(left))} /></span>
-        <span className="mt-1.5 font-medium text-soft">{show ? `kcal, ${MEAL_NAME[show].toLowerCase()}` : left < 0 ? 'kcal over' : 'kcal left'}</span>
+        <span className="num text-[21cqw] leading-none font-extrabold tracking-tight"><Roll value={fmt(show ? by[show].kcal : Math.abs(left))} /></span>
+        <span className="mt-1 text-[max(14px,4.6cqw)] leading-tight font-medium">{show ? `kcal, ${MEAL_NAME[show].toLowerCase()}` : left < 0 ? 'kcal over' : 'kcal left'}</span>
+        <span className="text-[max(13px,4cqw)] leading-snug text-soft tabular-nums">{fmt(total)} of {fmt(target)}</span>
       </div>
     </div>
   )
 }
-/** Names the painted lines and says how much is left of each. */
-export function MacroKey({ now, targets }: { now: Nutrients; targets: Targets }) {
+/** The four lines on the plate in numbers: eaten, target, and what is left. Always on the first screen, under the plate. */
+export function NutrientRow({ now, targets, onOpen }: { now: Total; targets: Targets; onOpen: () => void }) {
   return (
-    <dl className="flex justify-between gap-3">
-      {(['protein', 'carbs', 'fat'] as const).map(k => { const left = Math.round(targets[k] - now[k]); return (
-        <div key={k} className="min-w-0 flex-1"><i aria-hidden className="mb-2 block h-1 w-9 rounded-full" style={{ background: `var(--${k})` }} />
-          <dd className="num text-[1.75rem] leading-none font-extrabold"><Count to={Math.abs(left)} /><span className="ml-0.5 text-base">g</span></dd><dt className="mt-1 text-[15px] text-soft">{k} {left < 0 ? 'over' : 'left'}</dt></div>) })}
-    </dl>
+    <button type="button" onClick={onOpen} aria-label={`${NUTRIENTS.map(k => `${NAME[k]} ${fmt(now[k] ?? 0)} of ${targets[k]} grams`).join(', ')}. Show all nutrients`} className="grid w-full grid-cols-4 gap-3 text-left">
+      {NUTRIENTS.map(k => { const v = now[k] ?? 0, left = Math.round(targets[k] - v), floor = k === 'protein' || k === 'fiber'; return (
+        <span key={k} aria-hidden className="min-w-0"><span className="block text-[15px] leading-tight text-soft">{NAME[k]}</span>
+          <span className="num mt-0.5 flex items-baseline whitespace-nowrap"><span className="text-[1.7rem] leading-none font-extrabold"><Count to={v} />{k === 'fiber' && v > 0 && now.partial.has(k) && '+'}</span><span className="ml-0.5 text-[13px] font-medium text-soft">/{targets[k]}g</span></span>
+          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-sunk"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.min(1, v / Math.max(1, targets[k])) * 100}%`, background: `var(--${k})` }} /></span>
+          <span className="mt-1 block text-[13px] leading-tight whitespace-nowrap">{left > 0 ? `${left} g ${floor ? 'to go' : 'left'}` : floor ? 'Reached' : left ? `${-left} g over` : 'At target'}</span></span>) })}
+    </button>
   )
 }
 /** Stands in for a meal photo: a small plate whose rim shows where the calories come from. */
