@@ -32,4 +32,11 @@ Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
 - **Graphify:** builds a code map in seconds with no AI key. At this size a lookup costs about the same as grep, so use it only for impact checks. Don't install its hooks.
 - **TokenEconomizer** (Microsoft Research, MIT): learns facts per repository across sessions and keeps them in `~/.tokeneconomizer`, so a wiped cloud container learns nothing. Worth trying on your own computer: its authors report 18 to 31% lower cost on SWE-Bench. Tested with Claude Code 2.1.300 to 2.1.329. Install steps are in its [README](https://github.com/microsoft/TokenEconomizer#quick-start).
 - **[context-mode](https://github.com/mksglu/context-mode)** (Elastic License 2.0): keeps large tool output out of the context. Read, not run: it needs Node 24.15 or newer (cloud sessions have 22), and its hooks redirect large reads and web fetches to a tool that runs code as you, so keep permission prompts on. Worth trying on your own computer if you work with big logs or pages. Its hosted Gateway is a separate paid service that your requests pass through; not set up.
+- **[effortless](https://github.com/HeyCubit/effortless)** (MIT, Claude Code plugin): sets the reasoning effort for each prompt and shows cache time and context fullness. Read first: its code is in `hooks/register.tsx` (about 5,400 lines). Worth a trial on your own computer, with these settings:
+  - Judge: **haiku**. Without a key, prompts stay on your own Claude login. The optional **jev** judge sends your prompts to TypeSafe's service, so don't add a key while working on diary or health data.
+  - Never below: **medium**. A wrong low effort on nutrition code costs more than the saving.
+  - Cheaper model when it can: **off**. Its own benchmark shows that switching models mid-chat costs more.
+  - Handoff Full writes `HANDOFF.md` into the repo. Don't commit that file if it holds diary data.
+  - Its 21% saving comes from its own benchmark of 4 tasks, 3 runs each, on API prices. Expect less on a plan.
+  - Its bug form posts a public GitHub issue. Never paste diary data there.
 - Turn off connectors and plugins this project doesn't need: their descriptions are loaded into every session.
