@@ -1,3 +1,4 @@
+import type { Girths } from './body'
 /** Amounts per item or per 100 g. A missing field means "not known", never zero. */
 export interface Nutrients {
   kcal: number; protein: number; carbs: number; fat: number
@@ -51,11 +52,13 @@ export interface SavedMeal {
 export interface Water { date: string; ml: number; at: number; loggedAt: number }
 /** `ml` is missing until the person chooses a goal: there is no amount that suits everyone. */
 export interface WaterGoal { ml?: number; sizes: { name: string; ml: number }[] }
-export type ReminderKind = Meal | 'water' | 'weekly'
+export type ReminderKind = Meal | 'water' | 'weekly' | 'morning' | 'evening'
 /** Times are local minutes since midnight. */
 export interface MealReminder { on: boolean; weekday: number; weekend: number; days: 'all' | 'weekdays' | 'weekends' }
 export interface ReminderPrefs {
   meals: Record<Meal, MealReminder>
+  morning: { on: boolean; at: number }
+  evening: { on: boolean; at: number }
   water: { on: boolean; every: number }
   weekly: { on: boolean; day: number; at: number }
   circle: boolean
@@ -72,6 +75,10 @@ export interface HabitFix { since?: string; set: Partial<Record<Meal, { weekday:
 export interface ReminderEvent { date: string; kind: ReminderKind; at: number; outcome: 'opened' | 'snoozed' | 'dismissed' | 'ignored' | 'logged' }
 export interface Weight { date: string; kg: number }
 export interface DayInfo { date: string; steps?: number }
+
+/** Tape measurements in centimetres, or a rough range read from a photo. The photo itself is never kept. */
+export interface Body { date: string; girths: Girths; photo?: { low: number; high: number } }
+export type Style = 'nepali' | 'indian' | 'asian'
 
 export type Goal = 'lose' | 'maintain' | 'gain'
 export type Sex = 'female' | 'male'
@@ -90,6 +97,9 @@ export interface Profile {
   allergens: string[]
   /** suggested quick-log foods the person removed */
   quickHidden?: string[]
+  /** how the household cooks, for meal ideas */
+  kitchen?: { styles: Style[]; people: number }
+  hideScore?: boolean
 }
 
 /** One synced row. The local store and the server table have the same shape. */
@@ -104,6 +114,7 @@ export interface DataOf {
   notify: ReminderPrefs
   habits: HabitFix
   nudge: ReminderEvent
+  body: Body
 }
 export type Collection = keyof DataOf
 export interface Row<C extends Collection = Collection> {

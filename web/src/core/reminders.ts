@@ -9,8 +9,8 @@ export const defaultPrefs = (): ReminderPrefs => ({
     breakfast: { on: false, weekday: 8.5 * H, weekend: 9.5 * H, days: 'all' }, lunch: { on: false, weekday: 13 * H, weekend: 13 * H, days: 'all' },
     snack: { on: false, weekday: 16.5 * H, weekend: 16.5 * H, days: 'all' }, dinner: { on: false, weekday: 19.5 * H, weekend: 19.5 * H, days: 'all' },
   },
-  water: { on: false, every: 2 * H }, weekly: { on: false, day: 0, at: 18 * H }, circle: false,
-  quiet: { from: 22 * H, to: 7 * H }, snooze: 30, perDay: 6, learn: true, window: 28,
+  morning: { on: false, at: 7.5 * H }, evening: { on: false, at: 20.75 * H }, water: { on: false, every: 2 * H }, weekly: { on: false, day: 0, at: 18 * H }, circle: false,
+  quiet: { from: 22 * H, to: 7 * H }, snooze: 30, perDay: 8, learn: true, window: 28,
 })
 export interface Slot { date: string; kind: ReminderKind; at: number }
 export interface Reminder extends Slot { key: string; title: string; body: string }
@@ -20,6 +20,8 @@ export interface PlanInput {
   /** `date|kind` of meal reminders already shown */
   fired: string[]
   snoozed: Slot[]
+  /** today's score, for the evening note */
+  score?: { date: string; total: number; tip: string | null } | null
 }
 /** A little after the usual time, so it asks about a meal instead of interrupting it. */
 const GRACE = 15, SPACING = 30, AHEAD = 7, WATER_AHEAD = 2, WAIT = 120
@@ -51,6 +53,8 @@ const MEAL_TEXT: Record<Meal, { usual: string; ask: [string, string][] }> = {
   snack: { usual: "It's around your usual snack time.", ask: [['Afternoon', 'Did you have a snack?'], ['Snack time', 'Small things count too. Log it in a tap.']] },
   dinner: { usual: "It's around your usual dinner time.", ask: [['Dinner time', 'Take a quick photo to log what you ate.'], ['Good evening', "What's on your plate tonight?"]] },
 }
+const MORNING = ["A new day and a clean plate. What's for breakfast?", 'A glass of water first, then breakfast.', 'Yesterday is done. Today starts at zero points and a full plate.', 'Small steady days add up. Have a good one.', 'Start with some protein and the rest gets easier.', 'You showed up. That is most of it.']
+const EVENING = ['See how today added up.', 'A minute to log anything you missed, then rest.', 'Today is nearly done. Take a look at your plate.']
 export function plan(i: PlanInput): Reminder[] {
   const { now, prefs: p, events } = i, today = isoDate(now), t = now.getTime(), h = habitsOf(i.entries, { today, window: p.window, since: i.since }), out: Reminder[] = []
   const eaten = new Set(i.entries.map(e => `${e.date}|${e.meal}`)), shown = new Set(i.fired), snooze = new Map(i.snoozed.map(s => [`${s.date}|${s.kind}`, s.at]))
@@ -74,6 +78,11 @@ export function plan(i: PlanInput): Reminder[] {
       if (quiet(ms)) continue
       add(meal, date, ms, ...words); if (ms > t) next = addDays(date, gap)
     }
+  }
+  for (const kind of ['morning', 'evening'] as const) if (p[kind].on) for (let n = 0; n < AHEAD; n++) {
+    const date = addDays(today, n), ms = clock(date, p[kind].at), lines = kind === 'morning' ? MORNING : EVENING, score = kind === 'evening' && i.score?.date === date ? i.score : null
+    // the time was chosen by hand, so an early start is not held back by quiet hours
+    if (!shown.has(`${date}|${kind}`)) add(kind, date, ms, kind === 'morning' ? 'Good morning' : 'Good evening', score ? `You're at ${score.total} points today. ${score.tip ?? 'Nicely done.'}` : lines[nth(date) % lines.length]!)
   }
   if (p.weekly.on) for (let n = 0; n < AHEAD; n++) {
     const date = addDays(today, n)
@@ -102,7 +111,7 @@ function waterTimes(i: PlanInput, today: string, t: number, slow: number) {
 }
 /** Meals win over water: at most one reminder per half hour, and a daily maximum. */
 function thin(all: Reminder[], perDay: number) {
-  const rank = (r: Reminder) => (r.kind === 'water' ? 2 : r.kind === 'weekly' ? 1 : 0), kept: Reminder[] = []
+  const rank = (r: Reminder) => (r.kind === 'water' ? 2 : ['weekly', 'morning', 'evening'].includes(r.kind) ? 1 : 0), kept: Reminder[] = []
   for (const r of [...all].sort((a, b) => rank(a) - rank(b) || a.at - b.at))
     if (kept.every(k => Math.abs(k.at - r.at) >= SPACING * MIN) && kept.filter(k => k.date === r.date).length < perDay) kept.push(r)
   return kept.sort((a, b) => a.at - b.at)
@@ -111,7 +120,7 @@ function thin(all: Reminder[], perDay: number) {
 export function settle(past: Slot[], entries: Entry[], water: Water[], events: ReminderEvent[], now: Date): ReminderEvent[] {
   const done = new Set(events.map(e => `${e.date}|${e.kind}|${e.kind === 'water' ? e.at : ''}`))
   return past.flatMap((s): ReminderEvent[] => {
-    if (s.at > now.getTime() || s.kind === 'weekly' || done.has(`${s.date}|${s.kind}|${s.kind === 'water' ? s.at : ''}`)) return []
+    if (s.at > now.getTime() || ['weekly', 'morning', 'evening'].includes(s.kind) || done.has(`${s.date}|${s.kind}|${s.kind === 'water' ? s.at : ''}`)) return []
     const hit = (ms: number) => ms >= s.at && ms <= s.at + WAIT * MIN
     if (s.kind === 'water' ? water.some(w => hit(w.loggedAt)) : entries.some(e => e.date === s.date && e.meal === s.kind && hit(e.loggedAt))) return [{ ...s, outcome: 'logged' }]
     return now.getTime() > s.at + WAIT * MIN ? [{ ...s, outcome: 'ignored' }] : []
