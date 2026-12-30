@@ -1,20 +1,20 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Flame, Plus } from 'lucide-react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { MEALS, type Entry, type Meal } from '../core/types'
 import { addDays, dayLabel, isoDate, parseDate } from '../core/dates'
 import { minutes } from '../core/habits'
 import { sumEntries } from '../core/nutrition'
 import { streak } from '../core/report'
 import { type Doc, put, remove, uid } from '../data/db'
-import { useEntries, useTargets } from '../data/hooks'
+import { useEntries, usePast, useTargets } from '../data/hooks'
 import { Count, cx, fmt, IconButton, Sheet, Title, toast } from '../ui/kit'
 import { DateDot, DayPlate, MEAL_NAME, NutrientRow } from '../ui/Plate'
-import { StepsRow, TrainingRow } from './Day'
+import { DayTiles } from './Day'
 import { AddSheet, EntrySheet, log } from './entry'
 import { NutritionTable } from './food'
 import { MealRow } from './MealRow'
 import { QuickPanel } from './Quick'
-import { WaterRow } from './Water'
+import { ScoreRow } from './Score'
 
 function WeekStrip({ date, onPick, entries, target }: { date: string; onPick: (d: string) => void; entries: Entry[]; target: number }) {
   const today = isoDate(), monday = addDays(date, -((parseDate(date).getDay() + 6) % 7))
@@ -48,9 +48,16 @@ function useFit() {
   }, [])
   return { box, px }
 }
+/** On the first open, the plate and nutrients are drawn before what sits below the fold. */
+let opened = false
+function useBelow() {
+  const [on, set] = useState(opened)
+  useEffect(() => { if (opened) return; const t = setTimeout(() => { opened = true; startTransition(() => set(true)) }, 30); return () => clearTimeout(t) }, [])
+  return on
+}
 export default function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
-  const today = isoDate(), t = useTargets(), near = useEntries(addDays(date, -7), addDays(date, 6)), long = useEntries(addDays(today, -120), today)
-  const [adding, setAdding] = useState<Meal | null>(null), [open, setOpen] = useState<Doc<'entry'> | null>(null), [seg, setSeg] = useState<Meal | null>(null), [over, setOver] = useState<Meal | null>(null), list = useRef<HTMLDivElement>(null), [all, setAll] = useState(false), { box, px } = useFit()
+  const today = isoDate(), t = useTargets(), near = useEntries(addDays(date, -7), addDays(date, 6)), long = usePast(addDays(today, -120), today, !!near)
+  const [adding, setAdding] = useState<Meal | null>(null), [open, setOpen] = useState<Doc<'entry'> | null>(null), [seg, setSeg] = useState<Meal | null>(null), [over, setOver] = useState<Meal | null>(null), list = useRef<HTMLDivElement>(null), [all, setAll] = useState(false), { box, px } = useFit(), below = useBelow()
   const day = (near ?? []).filter(e => e.date === date).sort((a, b) => a.loggedAt - b.loggedAt), sum = sumEntries(day), before = (near ?? []).filter(e => e.date === addDays(date, -1))
   const run = streak(new Set((long ?? []).map(e => e.date)), today), go = (d: string) => { if (d <= today) { setDate(d); setSeg(null) } }
   async function copyYesterday() {
@@ -69,7 +76,6 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
       <header className="flex items-center justify-between gap-2">
         <Title fit>{dayLabel(date)}</Title>
         <div className="flex items-center">
-          {run > 1 && <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-plate py-1.5 pr-3 pl-2 text-[15px] font-semibold" title="Days in a row with food logged"><Flame size={18} className="text-accent-text" fill="currentColor" aria-hidden />{run}<span className="sr-only"> days in a row</span></span>}
           <IconButton label="Previous day" onClick={() => go(addDays(date, -1))}><ChevronLeft /></IconButton>
           <IconButton label="Next day" disabled={date >= today} onClick={() => go(addDays(date, 1))}><ChevronRight /></IconButton>
           <label className="relative grid size-11 place-items-center rounded-full focus-within:outline-2"><CalendarDays size={21} aria-hidden /><span className="sr-only">Go to a date</span>
@@ -83,8 +89,8 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
           <div className="mt-4 lg:mt-8"><NutrientRow now={sum} targets={t} onOpen={() => setAll(true)} /></div>
           {sum.unknown > 0 && <p className="mt-4 text-center text-sm text-soft">{sum.unknown} {sum.unknown === 1 ? 'food has' : 'foods have'} no nutrition yet, so the real total is higher.</p>}
         </section>
-        <div className="mt-7 lg:mt-5">
-          <div className="mb-5 grid gap-3"><QuickPanel date={date} entries={long ?? []} /><div className="panel divide-y divide-line overflow-hidden"><WaterRow date={date} /><TrainingRow date={date} /><StepsRow date={date} /></div></div>
+        {below && <div className="mt-7 lg:mt-5">
+          <div className="mb-5 grid gap-3">{near && <ScoreRow date={date} entries={day} run={run} />}<QuickPanel date={date} entries={long ?? []} /><DayTiles date={date} /></div>
           {near && !day.length && before.length > 0 && <button type="button" onClick={() => void copyYesterday()} className="mb-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-full border border-dashed border-soft/50 px-5 text-left font-semibold">Copy the day before<span className="num text-lg">{fmt(sumEntries(before).kcal)} kcal</span></button>}
           <div ref={list}>{MEALS.map(m => {
             const es = day.filter(e => e.meal === m), k = sumEntries(es).kcal
@@ -100,7 +106,7 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
               </section>
             )
           })}</div>
-        </div>
+        </div>}
       </div>
       {all && <Sheet title={`Nutrients, ${dayLabel(date).toLowerCase()}`} onClose={() => setAll(false)}>{day.length ? <NutritionTable items={day.flatMap(e => e.items)} /> : <p className="text-soft">Nothing logged yet.</p>}</Sheet>}
       {adding && <AddSheet date={date} meal={adding} onClose={() => setAdding(null)} />}

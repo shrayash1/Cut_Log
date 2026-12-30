@@ -12,7 +12,8 @@ export default defineConfig(({ mode }) => ({
   resolve: { alias: mode === 'demo' ? [{ find: /^\.\/idb$/, replacement: fileURLToPath(new URL('./src/data/idb.demo.ts', import.meta.url)) }] : [] },
   build: {
     outDir: mode === 'demo' ? 'dist-demo' : 'dist', target: 'es2022',
-    ...(mode === 'demo' && { assetsInlineLimit: 1e7, cssCodeSplit: false, rollupOptions: { output: { codeSplitting: false } } }),
+    // plain file names, so updating the preview replaces its files instead of piling up new ones
+    ...(mode === 'demo' && { modulePreload: { polyfill: false }, rollupOptions: { output: { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } } }),
   },
   plugins: [
     react(), tailwind(),

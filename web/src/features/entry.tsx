@@ -6,6 +6,8 @@ import { sumEntries } from '../core/nutrition'
 import { minutes } from '../core/habits'
 import { type Doc, put, remove, uid } from '../data/db'
 import { useProfile, useRecent, useSavedMeals } from '../data/hooks'
+import type { Idea } from '../core/ideas'
+import { IdeaList, IdeaSheet } from './Ideas'
 import { Button, cx, fmt, Grams, IconButton, Notice, Segments, Sheet, toast } from '../ui/kit'
 import { MEAL_NAME, MiniPlate } from '../ui/Plate'
 import { AllergenWarning, FoodSearch, kcalOf, ManualForm, NutritionTable, PortionEditor, sourceName, startGrams } from './food'
@@ -22,10 +24,10 @@ export async function logAll(list: NewEntry[]) {
   toast(`${list.length > 1 ? `${list.length} foods` : e.name} added to ${when}${MEAL_NAME[e.meal].toLowerCase()}${day}`, () => { ids.forEach(id => void remove('entry', id)) })
 }
 export const log = (e: NewEntry) => logAll([e])
-type Tab = 'search' | 'saved' | 'manual'
+type Tab = 'search' | 'ideas' | 'saved' | 'manual'
 /** With `pin`, what is chosen becomes a quick add instead of being logged. */
 export function AddSheet({ date, meal: first, pin, onClose }: { date: string; meal: Meal; pin?: boolean; onClose: () => void }) {
-  const [meal, setMeal] = useState(first), [tab, setTab] = useState<Tab>('search'), [food, setFood] = useState<Food | null>(null), [grams, setGrams] = useState(100)
+  const [meal, setMeal] = useState(first), [tab, setTab] = useState<Tab>('search'), [food, setFood] = useState<Food | null>(null), [grams, setGrams] = useState(100), [idea, setIdea] = useState<Idea | null>(null)
   const saved = useSavedMeals(), recent = useRecent(), avoid = useProfileAvoid()
   const add = async (name: string, items: Item[], origin: Entry['origin'], photo?: string) => {
     if (pin) { await put('meal', uid(), { name, items, photo, quick: true }); toast(`${name} is now a quick add`) } else await log({ date, meal, name, items, origin, photo })
@@ -36,6 +38,7 @@ export function AddSheet({ date, meal: first, pin, onClose }: { date: string; me
     <li key={x.id} className="flex items-center"><button type="button" onClick={() => void add(x.name, x.items, origin, x.photo)} className="flex min-w-0 flex-1 items-center gap-3 rounded-ctl px-2 py-2.5 text-left hover:bg-tone">
       <MiniPlate n={sumEntries([x as unknown as Entry])} photo={x.photo} size={44} /><span className="line-clamp-2 min-w-0 flex-1 font-medium">{x.name}</span><span className="num">{fmt(sumEntries([x as unknown as Entry]).kcal)}</span></button>{forget && <IconButton label={`Delete ${x.name} from saved meals`} onClick={forget}><Trash2 size={18} /></IconButton>}</li>
   )
+  if (idea) return <IdeaSheet key="idea" idea={idea} action={action} onBack={() => setIdea(null)} onAdd={(name, items) => void add(name, items, 'saved')} />
   if (food) return (
     <Sheet title={food.name} onClose={onClose} footer={
       <div className="flex gap-3"><Button onClick={() => setFood(null)}>Back</Button><Button kind="main" className="flex-1" onClick={() => void add(food.name, [{ id: uid(), name: food.name, grams, food }], 'search')}>{action}</Button></div>}>
@@ -51,7 +54,7 @@ export function AddSheet({ date, meal: first, pin, onClose }: { date: string; me
     <Sheet title={pin ? 'New quick add' : `Add food, ${dayLabel(date).toLowerCase()}`} onClose={onClose}>
       {!pin && <MealPicker value={meal} onChange={setMeal} />}
       <div className="my-4 flex gap-5 border-b border-line" role="tablist">
-        {([['search', 'Search'], ['saved', 'Saved meals'], ['manual', 'Type it in']] as const).map(([t, l]) => (
+        {([['search', 'Search'], ['ideas', 'Ideas'], ['saved', 'Saved'], ['manual', 'Type it in']] as const).map(([t, l]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('-mb-px min-h-11 border-b-[3px] font-medium', tab === t ? 'border-accent' : 'border-transparent text-soft')}>{l}</button>
         ))}
       </div>
@@ -59,6 +62,7 @@ export function AddSheet({ date, meal: first, pin, onClose }: { date: string; me
         <FoodSearch onPick={f => { setFood(f); setGrams(startGrams(f)) }} />
         {!!recent?.length && <><h3 className="mt-6 mb-1 text-lg">Eaten recently</h3><ul className="-mx-2">{recent.map(r => again(r, 'saved'))}</ul></>}
       </>}
+      {tab === 'ideas' && <IdeaList date={date} meal={meal} onPick={setIdea} />}
       {tab === 'saved' && (saved?.length ? <ul className="-mx-2">{saved.map(r => again(r, 'saved', () => void remove('meal', r.id)))}</ul> : <Notice>Open any meal in your diary and choose “Quick add” to keep it here.</Notice>)}
       {tab === 'manual' && <ManualForm submit={action} onAdd={(name, manual: Nutrients) => void add(name, [{ id: uid(), name, manual }], 'manual')} />}
     </Sheet>

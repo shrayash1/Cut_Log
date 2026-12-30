@@ -2,7 +2,7 @@
 import type { Sex } from './types'
 export interface Girths { neck?: number; shoulders?: number; chest?: number; waist?: number; hips?: number; arm?: number; forearm?: number; thigh?: number; calf?: number }
 /** The equations land within about 3 to 4 points of a lab scan for most adults. */
-const ERROR = 3.5, PHOTO = 4
+const ERROR = 3.5
 export const round1 = (n: number) => Math.round(n * 10) / 10
 export interface FatEstimate { pct: number; low: number; high: number }
 
@@ -19,10 +19,4 @@ export function bodyStats({ kg, heightCm, fatPct, waist }: { kg?: number; height
   const fatKg = kg && fatPct ? round1((kg * fatPct) / 100) : null
   return { fatKg, leanKg: fatKg != null ? round1(kg! - fatKg) : null, waistToHeight: waist && heightCm ? waist / heightCm : null }
 }
-/** The model's guess is untrusted: keep it only when plausible, and never show it narrower than a photo can support. */
-export function checkPhotoEstimate(x: unknown): { low: number; high: number } | null {
-  const v = x as { usable?: unknown; low?: unknown; high?: unknown } | null, low = v?.low, high = v?.high
-  if (v?.usable !== true || typeof low !== 'number' || typeof high !== 'number' || low < 3 || high > 65 || high < low) return null
-  const mid = (low + high) / 2, half = Math.max((high - low) / 2, PHOTO)
-  return { low: round1(Math.max(3, mid - half)), high: round1(mid + half) }
-}
+export { checkPhotoEstimate } from '../../supabase/functions/_shared/scan.ts'

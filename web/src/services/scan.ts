@@ -8,16 +8,14 @@ import { forAI } from './photo'
 export interface DraftItem extends Item { seen?: Detected; include: boolean }
 export interface Draft { dish: string; question: string; items: DraftItem[]; remaining: number }
 
-export async function scanPhoto(photo: Blob, note = '', previous?: Draft, onStage?: (s: 'looking' | 'matching') => void): Promise<Draft> {
+export async function scanPhoto(photo: Blob, note = '', previous?: Draft, onFound?: (names: string[]) => void): Promise<Draft> {
   if (!backend) throw new ApiError('not_configured')
   let image: string
   try { image = await forAI(photo) } catch { throw new ApiError('bad_image') }
-  onStage?.('looking')
   const before = previous && { dish: previous.dish, items: previous.items.filter(i => i.include).map(i => ({ name: i.name, grams: i.grams })) }
-  const { result, remaining } = await backend.scan(image, note, before)
-  onStage?.('matching')
+  const { result, remaining, matches: found } = await backend.scan(image, note, before, onFound)
   // losing the lookup should not lose the scan: items then ask the person to choose a food
-  const matches: (Food | null)[] = await backend.matchFoods(result.items.map(i => i.search)).catch(() => [])
+  const matches: (Food | null)[] = found ?? await backend.matchFoods(result.items.map(i => i.search)).catch(() => [])
   return {
     dish: result.dish, question: result.question, remaining,
     items: result.items.map((seen, i) => ({ id: uid(), name: seen.name, grams: seen.grams, food: matches[i] ?? undefined, seen, include: true })),

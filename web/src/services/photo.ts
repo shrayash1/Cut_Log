@@ -11,5 +11,6 @@ async function draw(src: Blob, max: number, square: boolean) {
   b.close()
   return c
 }
-export async function forAI(photo: Blob) { return (await draw(photo, 1280, false)).toDataURL('image/jpeg', 0.8).split(',')[1]! }
+/** The AI looks at about this many pixels whatever it is sent, so more would only take longer to upload. */
+export async function forAI(photo: Blob) { return (await draw(photo, 1024, false)).toDataURL('image/jpeg', 0.75).split(',')[1]! }
 export async function thumbnail(photo: Blob) { return (await draw(photo, 160, true)).toDataURL('image/jpeg', 0.72) }

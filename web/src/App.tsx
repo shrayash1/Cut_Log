@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { ChartNoAxesColumn, MessageCircle, ScanLine, Soup, UserRound, WifiOff } from 'lucide-react'
 import { isoDate } from './core/dates'
 import { useProfile } from './data/hooks'
@@ -30,7 +30,10 @@ export default function App() {
     let day = isoDate(); platform.onResume(() => { const d = isoDate(); if (d !== day) { day = d; setDate(d) } })
     return () => { removeEventListener('hashchange', f); off() }
   }, [])
-  if (profile === undefined) return null
+  const ready = profile !== undefined
+  // the empty plate from index.html stays until there is something to put in its place
+  useLayoutEffect(() => { if (ready) document.getElementById('boot')?.remove() }, [ready])
+  if (!ready) return null
   // signing in from another device must be possible before any setup
   if (profile === null && account.status !== 'joining' && account.status !== 'conflict') return <><Onboarding /><Toasts /></>
   return (

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:db": "bash supabase/tests/run.sh",
     "test:e2e": "node e2e/run.mjs",
+    "build:demo": "vite build --mode demo && node scripts/demo-page.mjs",
     "android:sync": "vite build --mode native && cap sync android"
   },
   "dependencies": {
@@ -26,7 +27,6 @@
     "@capacitor/share": "^8.0.4",
     "@capacitor/splash-screen": "^8.0.3",
     "@capacitor/status-bar": "^8.0.6",
-    "@fontsource-variable/archivo": "^6.0.2",
     "@supabase/supabase-js": "^2.121.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",

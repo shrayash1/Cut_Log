@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { all, db, exportAll, importRows, put, remove, wipe } from '../src/data/db'
 import { type Remote, sync } from '../src/data/sync'
 import type { Row } from '../src/core/types'
@@ -27,4 +27,13 @@ test('a deletion reaches the other device', async () => { const s = new Server()
 test('a backup restores, and restoring never overwrites newer data', async () => {
   await put('weight', 'a', w(70)); const copy = JSON.parse(await exportAll()).rows; await put('weight', 'a', w(75)); await importRows(copy); expect((await all('weight'))[0]!.kg).toBe(75)
   await wipe(); await importRows(copy); expect((await all('weight'))[0]!.kg).toBe(70)
+})
+describe('bringing in a backup', () => {
+  const row = (id: string, kcal: number) => ({ collection: 'entry' as const, id, updatedAt: 5, deleted: 0 as const, data: { date: '2026-01-01', meal: 'lunch' as const, name: 'x', loggedAt: 0, origin: 'manual' as const, items: [{ id: 'a', name: 'x', manual: { kcal, protein: 0, carbs: 0, fat: 0 } }] } })
+  test('never replaces what is here, not even something deleted here', async () => {
+    await wipe(); await put('entry', 'mine', row('mine', 1).data); await put('entry', 'gone', row('gone', 1).data); await remove('entry', 'gone')
+    expect(await importRows([row('mine', 9), row('gone', 9), row('new', 9), row('new', 10)])).toBe(1)
+    expect((await all('entry')).map(e => [e.id, e.items[0]!.manual!.kcal]).sort()).toEqual([['mine', 1], ['new', 9]])
+  })
+  test('a long diary comes in quickly', async () => { await wipe(); const t = performance.now(); await importRows(Array.from({ length: 3000 }, (_, i) => row(`e${i}`, 1))); expect(performance.now() - t).toBeLessThan(700); expect(await all('entry')).toHaveLength(3000) })
 })

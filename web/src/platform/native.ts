@@ -22,7 +22,7 @@ export async function createNative(): Promise<Platform> {
         if (p.camera === 'denied') throw new PhotoError('denied')
       }
       try {
-        const size = { quality: 85, targetWidth: 1600, targetHeight: 1600, correctOrientation: true }
+        const size = { quality: 85, targetWidth: 1280, targetHeight: 1280, correctOrientation: true }
         const r = from === 'camera'
           ? await Camera.takePhoto({ ...size, saveToGallery: false })
           : (await Camera.chooseFromGallery({ ...size, limit: 1 })).results[0]

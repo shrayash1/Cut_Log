@@ -2,18 +2,25 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import type { Food, Row } from '../core/types'
 import type { Remote } from '../data/sync'
+import type { BodyReply } from '../../supabase/functions/_shared/scan.ts'
 import type { ScanResult } from '../../supabase/functions/_shared/types.ts'
 import { byBarcode, isBarcode, rank, searchOff } from '../../supabase/functions/_shared/foods.ts'
 import { platform } from '../platform'
+import { type ApiCode, ApiError, live } from './live'
 
-export type ApiCode = 'offline' | 'daily_limit' | 'slow_down' | 'budget' | 'bad_image' | 'too_large' | 'not_configured' | 'unavailable' | 'ai_unavailable' | 'sign_in' | 'bad_request'
-export class ApiError extends Error { constructor(public code: ApiCode) { super(code) } }
+export { ApiError }
 export interface ChatMessage { role: 'user' | 'assistant'; text: string }
 export interface Reply<T> { result: T; remaining: number }
 export type Provider = 'google' | 'apple'
 export interface Backend {
-  scan(imageBase64: string, note: string, previous?: unknown): Promise<Reply<ScanResult>>
-  coach(messages: ChatMessage[], context: string): Promise<Reply<{ text: string }>>
+  /** `onFound` gets the foods named so far. `matches` are their database records, in the same order as the items. */
+  scan(imageBase64: string, note: string, previous?: unknown, onFound?: (names: string[]) => void): Promise<Reply<ScanResult> & { matches?: (Food | null)[] }>
+  /** `onText` gets the answer so far, as it is written. */
+  coach(messages: ChatMessage[], context: string, onText?: (soFar: string) => void): Promise<Reply<{ text: string }>>
+  /** Has the server ready before it is needed. `start` also opens a guest session; without it, only someone who already has one connects. */
+  wake(start: boolean): void
+  /** a rough body fat range from a photo, or why the photo can't be used */
+  body(imageBase64: string): Promise<Reply<BodyReply>>
   searchFoods(q: string): Promise<Food[]>
   matchFoods(names: string[]): Promise<(Food | null)[]>
 }
@@ -42,18 +49,20 @@ function create(url: string, key: string): Backend & { auth: AuthBackend } {
     const { error } = await db.auth.signInAnonymously()
     if (error) throw new ApiError(platform.network.online() ? 'sign_in' : 'offline')
   })().finally(() => { starting = null }))
-  async function call<T>(fn: string, body: unknown): Promise<T> {
+  async function call<T>(fn: string, body: unknown, on?: (e: any) => void): Promise<T> {
     if (!platform.network.online()) throw new ApiError('offline')
     await session()
-    const { data, error, response } = await db.functions.invoke(fn, { body: body as Record<string, unknown> })
-    if (!error) return data as T
+    const { data, error, response } = await db.functions.invoke(fn, { body: { ...(body as object), ...(on && { stream: true }) } })
+    if (!error) return on && data instanceof Response ? live<T>(data, on) : (data as T)
     const j = await response?.json().catch(() => null)
     throw new ApiError((j?.error as ApiCode) ?? (platform.network.online() ? 'unavailable' : 'offline'))
   }
   const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message) }
   return {
-    scan: (image, note, previous) => call('ai', { kind: 'scan', image, note, previous }),
-    coach: (messages, context) => call('ai', { kind: 'coach', messages, context }),
+    scan: (image, note, previous, onFound) => call('ai', { kind: 'scan', image, note, previous }, e => { if (e.found) onFound?.(e.found) }),
+    coach: (messages, context, onText) => { let t = ''; return call('ai', { kind: 'coach', messages, context }, e => { t = e.text ?? t + (e.more ?? ''); onText?.(t) }) },
+    wake: start => void (async () => { if (start || (await db.auth.getSession()).data.session) await call('ai', { kind: 'wake' }) })().catch(() => { /* the real request will say what is wrong */ }),
+    body: image => call('ai', { kind: 'body', image }),
     searchFoods: async q => (await call<{ foods: Food[] }>('foods', { op: 'search', q })).foods,
     matchFoods: async names => (names.length ? (await call<{ matches: (Food | null)[] }>('foods', { op: 'match', names })).matches : []),
     auth: {

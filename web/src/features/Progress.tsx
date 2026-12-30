@@ -5,6 +5,7 @@ import { addDays, isoDate, parseDate } from '../core/dates'
 import { weekReport, weightTrend } from '../core/report'
 import { put } from '../data/db'
 import { useDays, useEntries, useProfile, useWeights } from '../data/hooks'
+import Body from './Body'
 import { History } from './History'
 import { Button, cx, fmt, Notice, Segments, Title, toast } from '../ui/kit'
 
@@ -16,7 +17,7 @@ type Range = '30' | '90' | 'all'
 
 export default function Progress({ onOpen }: { onOpen: (date: string) => void }) {
   const today = isoDate(), p = useProfile() ?? emptyProfile(), weights = useWeights(), entries = useEntries(addDays(today, -13), today), gym = (useDays(addDays(today, -6), today) ?? []).filter(d => d.training === 'gym').length
-  const [range, setRange] = useState<Range>('90'), [w, setW] = useState(''), [on, setOn] = useState(today)
+  const [view, setView] = useState<'overview' | 'body'>('overview'), [range, setRange] = useState<Range>('90'), [w, setW] = useState(''), [on, setOn] = useState(today)
   if (!weights || !entries) return <Title>Progress</Title>
   const trend = weightTrend(weights).filter(x => range === 'all' || x.date > addDays(today, -Number(range))), last = weights.at(-1), start = p.startKg ?? weights[0]?.kg
   const part = goalProgress(start, p.goalKg, last?.kg), r = weekReport(entries, weights, p.targets, today), t = p.targets
@@ -30,6 +31,8 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
   return (
     <div>
       <Title>Progress</Title>
+      <div className="mt-3 max-w-xs"><Segments label="Show" value={view} options={[['overview', 'Overview'], ['body', 'Body']]} onChange={setView} /></div>
+      {view === 'body' ? <div className="mt-5"><Body /></div> : <>
       <div className="mt-5 grid gap-10 lg:grid-cols-2 lg:gap-14 lg:items-start">
         <section aria-labelledby="wt" >
           <h2 id="wt" className="sr-only">Weight</h2>
@@ -73,7 +76,7 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
           {r.loggedDays > 0 && <p className="mt-2 text-sm text-soft">Averages use the {r.loggedDays === 1 ? 'one day' : `${r.loggedDays} days`} you logged. Today joins in once it's over, and empty days are skipped, not counted as zero.</p>}
         </section>
       </div>
-      <History onOpen={onOpen} />
+      <History onOpen={onOpen} /></>}
     </div>
   )
 }

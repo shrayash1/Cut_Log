@@ -1,5 +1,6 @@
 /** Sign-in check, limits and CORS, shared by both functions. Runs on Deno (Supabase Edge Functions). */
 import { createClient } from '@supabase/supabase-js'
+import { streamed } from './sse.ts'
 import type { Env } from './types.ts'
 
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void }
@@ -11,12 +12,13 @@ const int = (k: string, or: number) => { const n = Number(env(k) || NaN); return
 const LIMITS = {
   scan: { minute: 5, guest: () => int('SCANS_PER_DAY_GUEST', 5), user: () => int('SCANS_PER_DAY', 25) },
   coach: { minute: 8, guest: () => int('COACH_PER_DAY_GUEST', 10), user: () => int('COACH_PER_DAY', 50) },
+  body: { minute: 3, guest: () => int('BODY_PER_DAY_GUEST', 1), user: () => int('BODY_PER_DAY', 3) },
   food: { minute: 30, guest: () => 300, user: () => 600 },
 }
 export type Kind = keyof typeof LIMITS
 export class Refusal extends Error { constructor(public code: string, public status: number) { super(code) } }
 
-export function serve(handler: (body: any, ctx: { reserve: (k: Kind) => Promise<{ id: number; remaining: number }>; db: ReturnType<typeof admin> }) => Promise<unknown>) {
+export function serve(handler: (body: any, ctx: { reserve: (k: Kind) => Promise<{ id: number; remaining: number }>; db: ReturnType<typeof admin>; stream: (run: (emit: (e: unknown) => void) => Promise<unknown>) => Response }) => Promise<unknown>) {
   const origins = (env('ALLOWED_ORIGINS') ?? '').split(',').map(s => s.trim()).filter(Boolean)
   Deno.serve(async req => {
     const origin = req.headers.get('origin') ?? ''
@@ -44,7 +46,8 @@ export function serve(handler: (body: any, ctx: { reserve: (k: Kind) => Promise<
         if (r.refused) throw new Refusal(r.refused, r.refused === 'budget' ? 503 : 429)
         return { id: r.call_id, remaining: r.remaining }
       }
-      return send(200, await handler(await req.json(), { reserve, db }))
+      const out = await handler(await req.json(), { reserve, db, stream: run => streamed(headers, run) })
+      return out instanceof Response ? out : send(200, out)
     } catch (e) {
       if (e instanceof Refusal) return send(e.status, { error: e.code })
       // never log request bodies: they hold photos and diary data

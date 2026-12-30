@@ -2,7 +2,7 @@
 create sequence public.diary_rev;
 create table public.diary_rows (
   user_id    uuid   not null references auth.users (id) on delete cascade,
-  collection text   not null check (collection in ('entry', 'meal', 'weight', 'day', 'profile')),
+  collection text   not null check (collection in ('entry', 'meal', 'weight', 'day', 'profile', 'water', 'watergoal', 'notify', 'habits', 'nudge', 'body')),
   id         text   not null check (length(id) between 1 and 120),
   data       jsonb  not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 200000),
   updated_at bigint not null,            -- client clock, ms; decides which edit is newer
@@ -54,7 +54,7 @@ create table public.api_calls (
   id         bigint generated always as identity primary key,
   user_id    uuid references auth.users (id) on delete set null,
   ip_hash    text,
-  kind       text not null check (kind in ('scan', 'coach', 'food')),
+  kind       text not null check (kind in ('scan', 'coach', 'body', 'food')),
   status     text not null default 'pending' check (status in ('pending', 'ok', 'error')),
   provider   text, model text, error text,
   tokens_in  integer not null default 0,

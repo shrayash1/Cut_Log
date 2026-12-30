@@ -20,7 +20,7 @@ export async function phone(rows = [], opt = {}) {
   p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text())); p.setDefaultTimeout(6000)
   if (opt.init) await p.addInitScript(opt.init)
   await p.goto(URL_)
-  await p.setInputFiles('input[type=file]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'cutlog', version: 2, rows: [profile, ...rows] })) })
+  await p.setInputFiles('input[type=file]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'cutlog', version: 2, rows: rows.some(r => r.collection === 'profile') ? rows : [profile, ...rows] })) })
   await p.getByRole('heading', { name: 'Today' }).waitFor()
   return p
 }

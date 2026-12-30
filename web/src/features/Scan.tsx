@@ -6,7 +6,8 @@ import { sumItems } from '../core/nutrition'
 import { uid } from '../data/db'
 import { useProfile } from '../data/hooks'
 import { platform, PhotoError, type PhotoSource } from '../platform'
-import { backend, explain } from '../services/backend'
+import { signIn, useAccount } from '../services/account'
+import { type ApiError, auth, backend, explain } from '../services/backend'
 import { thumbnail } from '../services/photo'
 import { type Draft, type DraftItem, scanPhoto, toItems } from '../services/scan'
 import { Button, cx, fmt, Grams, IconButton, Notice, Sheet, Title } from '../ui/kit'
@@ -14,7 +15,7 @@ import { MiniPlate } from '../ui/Plate'
 import { AllergenWarning, DEMO, FoodSearch, kcalOf, Macros, sourceName } from './food'
 import { log, MealPicker } from './entry'
 
-type Phase = { at: 'aim' } | { at: 'working'; stage: 'looking' | 'matching' } | { at: 'review'; draft: Draft } | { at: 'failed'; text: string }
+type Phase = { at: 'aim' } | { at: 'working'; found: string[] } | { at: 'review'; draft: Draft } | { at: 'failed'; text: string; limit?: boolean }
 const Corners = () => <>{['top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-3xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-3xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-3xl'].map(c => <i key={c} aria-hidden className={cx('absolute size-11 border-white', c)} />)}</>
 
 /** Live view in browsers. Phones use the system camera, which focuses and exposes better than a web view can. */
@@ -37,22 +38,24 @@ function useLiveCamera(active: boolean) {
 export default function Scan({ date, done }: { date: string; done: () => void }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null), [phase, setPhase] = useState<Phase>({ at: 'aim' }), run = useRef(0)
   const cam = useLiveCamera(phase.at === 'aim' && !photo)
+  useEffect(() => backend?.wake(false), [])
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url) }, [photo])
   function reset() { run.current++; setPhoto(null); setPhase({ at: 'aim' }) }
   async function look(blob: Blob, note = '', previous?: Draft) {
     const me = ++run.current
-    setPhase({ at: 'working', stage: 'looking' })
+    setPhase({ at: 'working', found: [] })
     try {
-      const draft = await scanPhoto(blob, note, previous, stage => { if (run.current === me) setPhase({ at: 'working', stage }) })
+      const draft = await scanPhoto(blob, note, previous, found => { if (run.current === me) setPhase({ at: 'working', found }) })
       if (run.current !== me) return
       setPhase(draft.items.length ? { at: 'review', draft } : { at: 'failed', text: "I can't see any food in this photo. Try one from above, with the whole plate in view." })
-    } catch (e) { if (run.current === me) setPhase({ at: 'failed', text: explain(e) }) }
+    } catch (e) { if (run.current === me) setPhase({ at: 'failed', text: explain(e), limit: (e as ApiError)?.code === 'daily_limit' }) }
   }
   function use(blob: Blob | null) { if (!blob) return; setPhoto({ blob, url: URL.createObjectURL(blob) }); void look(blob) }
   async function pick(from: PhotoSource) {
+    backend?.wake(true)
     try { use(await platform.pickPhoto(from)) } catch (e) { setPhase({ at: 'failed', text: e instanceof PhotoError && e.code === 'denied' ? 'Camera access is off. Turn it on in your phone settings under Apps, Cut Log, Permissions, or choose a photo instead.' : "The photo couldn't be opened. Try again." }) }
   }
-  const working = phase.at === 'working'
+  const guest = useAccount().status === 'guest', working = phase.at === 'working'
   return (
     <div className="mx-auto max-w-xl">
       <Title>Scan your plate</Title>
@@ -63,10 +66,10 @@ export default function Scan({ date, done }: { date: string; done: () => void })
           <div className="absolute inset-0 grid place-content-center gap-1 px-14 text-center"><p className="font-display tight text-2xl font-bold text-balance">Whole plate, from above</p><p className="text-white/80">A fork or spoon in the frame helps judge the size.</p>
             {cam.can && <button type="button" onClick={cam.start} className="mx-auto mt-4 min-h-11 rounded-full bg-white/15 px-5 font-semibold">Turn on camera</button>}</div>
         )}
-        {working && <p aria-live="polite" className="absolute inset-x-0 bottom-9 text-center text-lg font-semibold [text-shadow:0_1px_8px_#000]">{phase.stage === 'looking' ? 'Finding the foods' : 'Looking up nutrition'}</p>}
+        {working && <div aria-live="polite" className="absolute inset-x-6 bottom-9 flex flex-wrap justify-center gap-1.5">{phase.found.length ? phase.found.map((f, i) => <span key={i} className="found rounded-full bg-black/70 px-3.5 py-1.5 font-semibold">{f}</span>) : <p className="text-lg font-semibold [text-shadow:0_1px_8px_#000]">Finding the foods</p>}</div>}
       </div>
       <div className="mt-5 min-h-24">
-        {phase.at === 'failed' && <div className="mb-4"><Notice tone="bad">{phase.text}</Notice></div>}
+        {phase.at === 'failed' && <div className="mb-4"><Notice tone="bad">{phase.text}</Notice>{phase.limit && guest && <div className="mt-3 grid gap-2"><p className="text-[15px] text-soft">Signed-in accounts get more scans each day.</p>{auth!.providers.includes('google') && <Button kind="main" onClick={() => void signIn('google')}>Continue with Google</Button>}</div>}</div>}
         {photo ? <div className="flex justify-center gap-3">{phase.at === 'failed' && <Button kind="main" onClick={() => void look(photo.blob)}>Try again</Button>}<Button kind="quiet" onClick={reset}><RotateCcw size={18} />New photo</Button></div> : (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6">
             {DEMO ? <span /> : <IconButton label="Choose from photos" onClick={() => void pick('library')} className="size-14 justify-self-end bg-plate"><Images /></IconButton>}

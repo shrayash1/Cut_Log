@@ -1,36 +1,29 @@
-/** Training and steps for one day. */
 import { useState } from 'react'
-import { Dumbbell, Footprints } from 'lucide-react'
 import { dayLabel } from '../core/dates'
 import { emptyProfile } from '../core/goals'
 import { MAX_STEPS, parseSteps } from '../core/steps'
 import { patchDay, put } from '../data/db'
 import { useDays, useProfile } from '../data/hooks'
+import { TileBar, WaterTile } from './Water'
 import { Button, Count, cx, Field, fmt, Sheet, toast } from '../ui/kit'
 
-export function TrainingRow({ date }: { date: string }) {
-  const days = useDays(date, date); if (!days) return null
-  const now = days[0]?.training
+/** Water, training and steps in one line. Each opens its own sheet, so Today stays short. */
+export function DayTiles({ date }: { date: string }) {
+  const days = useDays(date, date), goal = useProfile()?.stepGoal, [open, setOpen] = useState(false); if (!days) return null
+  const { training: now, steps } = days[0] ?? {}
   return (
-    <div role="group" aria-label="Training" className="flex min-h-14 items-center gap-3 px-4 py-1.5">
-      <Dumbbell size={21} className="shrink-0 text-kcal" aria-hidden /><span className="flex-1 font-medium">Training</span>
-      <div className="flex rounded-ctl bg-tone p-1">{([['gym', 'Gym'], ['rest', 'Rest']] as const).map(([v, label]) => (
+    <div className="grid grid-cols-3 gap-2">
+      <WaterTile date={date} />
+      <div role="group" aria-label="Training" className="panel grid grid-cols-2 gap-1 p-1">{([['gym', 'Gym'], ['rest', 'Rest']] as const).map(([v, label]) => (
         // tapping the chosen one again clears it, as in the first Cut Log
-        <button key={v} type="button" aria-pressed={now === v} onClick={() => void patchDay(date, { training: now === v ? undefined : v })} className={cx('min-h-10 min-w-[4.6rem] rounded-[8px] px-3 text-[15px] font-semibold transition-colors', now !== v ? 'text-soft' : v === 'gym' ? 'bg-kcal text-ground' : 'bg-go text-on-go')}>{label}</button>))}</div>
+        <button key={v} type="button" aria-pressed={now === v} onClick={() => void patchDay(date, { training: now === v ? undefined : v })} className={cx('min-h-14 rounded-[12px] text-[15px] font-semibold transition-colors', now !== v ? 'text-soft' : v === 'gym' ? 'bg-kcal text-ground' : 'bg-go text-on-go')}>{label}</button>))}</div>
+      <button type="button" onClick={() => setOpen(true)} className="panel relative min-h-16 overflow-hidden px-3 py-2 text-left">
+        <span className="block text-sm leading-tight text-soft">Steps</span><span className="num block text-xl leading-tight">{steps == null ? <span className="text-base text-accent-text">Add</span> : <Count to={steps} />}</span>
+        {steps != null && goal && <TileBar part={steps / goal} color="var(--snack)" />}
+      </button>
+      {open && <StepsSheet date={date} steps={steps} goal={goal} onClose={() => setOpen(false)} />}
     </div>
   )
-}
-export function StepsRow({ date }: { date: string }) {
-  const days = useDays(date, date), goal = useProfile()?.stepGoal, [open, setOpen] = useState(false); if (!days) return null
-  const steps = days[0]?.steps
-  return <>
-    <button type="button" onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
-      <Footprints size={21} className="shrink-0 text-snack" aria-hidden />
-      <span className="min-w-0 flex-1"><span className="flex items-baseline gap-1.5"><span className="font-medium">Steps</span>{steps == null ? <span className="ml-auto text-[15px] text-soft">Add</span> : <><span className="num ml-auto text-lg"><Count to={steps} /></span>{goal && <span className="text-sm text-soft">of {fmt(goal)}</span>}</>}</span>
-        {steps != null && goal && <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-tone"><span className="block h-full rounded-full bg-snack transition-[width] duration-700" style={{ width: `${Math.min(1, steps / goal) * 100}%` }} /></span>}</span>
-    </button>
-    {open && <StepsSheet date={date} steps={steps} goal={goal} onClose={() => setOpen(false)} />}
-  </>
 }
 function StepsSheet({ date, steps, goal, onClose }: { date: string; steps?: number; goal?: number; onClose: () => void }) {
   const p = useProfile() ?? emptyProfile(), [n, setN] = useState(steps?.toString() ?? ''), [g, setG] = useState(goal?.toString() ?? ''), [paste, setPaste] = useState('')

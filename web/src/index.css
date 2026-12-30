@@ -1,5 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/archivo/wdth.css';
+/* Archivo, cut down to the characters, widths and weights used here (48 KB instead of 250). Licence in src/fonts. */
+@font-face { font-family: 'Archivo'; src: url('./fonts/archivo.woff2') format('woff2-variations'); font-weight: 400 800; font-stretch: 72% 100%; font-display: swap; }
 
 /* The original Cut Log look: true black, soft grey surfaces, marigold for protein and actions, teal for calories, condensed Archivo numerals. */
 :root {
@@ -23,7 +24,7 @@
   --color-accent: var(--accent); --color-accent-text: var(--accent-text); --color-on-accent: var(--on-accent); --color-accent-soft: var(--accent-soft); --color-kcal: var(--kcal); --color-undo: var(--undo);
   --color-protein: var(--protein); --color-carbs: var(--carbs); --color-fat: var(--fat); --color-fiber: var(--fiber); --color-water: var(--water); --color-snack: var(--snack);
   --color-bad: var(--bad); --color-good: var(--good); --color-go: var(--go); --color-on-go: var(--on-go);
-  --font-sans: 'Archivo Variable', system-ui, sans-serif; --font-display: 'Archivo Variable', system-ui, sans-serif;
+  --font-sans: 'Archivo', system-ui, sans-serif; --font-display: 'Archivo', system-ui, sans-serif;
   --radius-panel: 16px; --radius-ctl: 11px;
 }
 @layer base {
@@ -69,15 +70,16 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .55); transition: opacity .25s;
 .hist abbr { text-decoration: none; }
 .hist td, .hist thead th:not(:first-child) { text-align: right; padding-left: 5px; }
 .hist tbody tr { border-top: 1px solid var(--line); height: 44px; }
-.arc { transition: stroke-dasharray 1s cubic-bezier(.3, .8, .3, 1), transform 1s cubic-bezier(.3, .8, .3, 1), opacity .25s; }
+.arc { transition: stroke-dasharray .6s cubic-bezier(.3, .8, .3, 1), transform .6s cubic-bezier(.3, .8, .3, 1), opacity .25s; }
 .toast { animation: rise .35s cubic-bezier(.2, .9, .3, 1.2); transition: transform .3s, opacity .3s; }
 .toast[data-behind='true'] { transform: scale(.95); opacity: .85; }
 .toast[data-out='true'] { transform: translateY(12px) scale(.96); opacity: 0; }
+.found { animation: rise .3s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes rise { from { transform: translateY(24px) scale(.92); opacity: 0; } }
 
 /* digits roll to their new value */
 .od { display: inline-block; height: 1em; line-height: 1; overflow: hidden; vertical-align: bottom; }
-.od > span { display: flex; flex-direction: column; transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.od > span { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
 .od i { display: block; height: 1em; line-height: 1; font-style: normal; }
 
 /* diary rows: swipe left to delete, right to log again, hold to lift and move */

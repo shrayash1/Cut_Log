@@ -50,7 +50,10 @@ export const setMeta = (key: string, value: unknown) => db.meta.put({ key, value
 export async function importRows(rows: Row[]) {
   let added = 0
   await db.transaction('rw', db.rows, async () => {
-    for (const r of rows) if (!(await db.rows.get([r.collection, r.id]))) { await db.rows.put(toLocal(r, 1)); if (r.collection === 'entry') added++ }
+    // one read and one write for the whole file: row by row, a long diary took seconds
+    const here = await db.rows.bulkGet(rows.map(r => [r.collection, r.id] as [string, string])), seen = new Set<string>()
+    const fresh = rows.filter((r, i) => { const k = `${r.collection}/${r.id}`; return !here[i] && !seen.has(k) && seen.add(k) })
+    await db.rows.bulkPut(fresh.map(r => toLocal(r, 1))); added = fresh.filter(r => r.collection === 'entry').length
   })
   listeners.forEach(f => f())
   return added

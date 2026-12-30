@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true, "skipLibCheck": true,
     "allowImportingTsExtensions": true, "noEmit": true, "types": ["vite/client", "vite-plugin-pwa/react", "node"]
   },
-  "include": ["src", "tests", "supabase/functions/_shared", "vite.config.ts", "capacitor.config.ts"]
+  "include": ["src", "tests", "supabase/functions", "vite.config.ts", "capacitor.config.ts"]
 }

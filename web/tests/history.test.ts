@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { history } from '../src/core/report'
 import { parseLegacy } from '../src/core/legacy'
+import { coachContext } from '../src/core/coach'
+import { emptyProfile } from '../src/core/goals'
 import { parseSteps } from '../src/core/steps'
 import type { DayInfo, Entry, Row } from '../src/core/types'
 
@@ -27,4 +29,9 @@ describe('moving over from the first Cut Log', () => {
 describe('steps from the iPhone shortcut', () => {
   test('reads one or many days', () => expect(parseSteps('steps:2026-12-08=6071 steps:2026-12-09=12,340\n2026-12-10 = 99.6')).toEqual([{ date: '2026-12-08', steps: 6071 }, { date: '2026-12-09', steps: 12340 }, { date: '2026-12-10', steps: 100 }]))
   test('ignores anything that is not a real day or a real count', () => expect(parseSteps('hello 2026-13-45=10 2026-12-08=999999 2026-12-08')).toEqual([]))
+})
+describe('what the coach knows', () => {
+  const p = { ...emptyProfile(), kitchen: { styles: ['nepali' as const, 'indian' as const], people: 4 } }
+  test('the kitchen, training and steps', () => { const c = coachContext(p, [], [], END, [{ date: END, training: 'gym', steps: 6400 }]); expect(c).toMatch(/Nepali, Indian/); expect(c).toMatch(/for 4 people/); expect(c).toMatch(/gym day/); expect(c).toMatch(/6400 steps/) })
+  test('nothing is said about what is not known', () => expect(coachContext(emptyProfile(), [], [], END)).not.toMatch(/undefined|Cooks|steps/))
 })

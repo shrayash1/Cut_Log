@@ -13,19 +13,17 @@ export async function drink(date: string, ml: number) {
   await put('water', id, { date, ml, at: minutes(now), loggedAt: now.getTime() })
   toast(`${fmt(ml)} ml of water added`, () => { void remove('water', id) })
 }
-/** One line on Today: how much so far, and a button for the usual glass. */
-export function WaterRow({ date }: { date: string }) {
+export const TileBar = ({ part, color }: { part: number; color: string }) => <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-tone"><span className="block h-full transition-[width] duration-700" style={{ width: `${Math.min(1, part) * 100}%`, background: color }} /></span>
+/** How much so far, and a button for the usual glass. */
+export function WaterTile({ date }: { date: string }) {
   const goal = useWaterGoal(), all = useWater(date, date), [open, setOpen] = useState(false)
-  if (!goal || !all) return null
+  if (!goal || !all) return <span />
   const { ml, part } = waterDay(all, date, goal.ml), size = goal.sizes[0]?.ml ?? 250
   return (
-    <section aria-label="Water" className="flex items-center gap-2 py-1.5 pr-2 pl-4">
-      <button type="button" onClick={() => setOpen(true)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left">
-        <Droplet size={22} className="shrink-0 text-water" fill="currentColor" aria-hidden />
-        <span className="min-w-0 flex-1"><span className="flex items-baseline gap-1.5"><span className="font-medium">Water</span><span className="num ml-auto text-lg"><Count to={ml} /></span><span className="text-sm text-soft">{goal.ml ? `of ${fmt(goal.ml)} ml` : 'ml'}</span></span>
-          {part != null && <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-tone"><span className="block h-full rounded-full bg-water transition-[width] duration-700" style={{ width: `${Math.min(1, part) * 100}%` }} /></span>}</span>
-      </button>
-      <button type="button" onClick={() => void drink(date, size)} aria-label={`Add ${fmt(size)} ml of water`} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-tone pr-4 pl-3 text-[15px] font-semibold transition-transform active:scale-95"><Plus size={17} strokeWidth={2.6} aria-hidden />{fmt(size)} ml</button>
+    <section aria-label="Water" className="panel relative flex min-h-16 items-center overflow-hidden">
+      <button type="button" onClick={() => setOpen(true)} className="min-w-0 flex-1 self-stretch py-2 pl-3 text-left"><span className="block text-sm leading-tight text-soft">Water</span><span className="num block text-xl leading-tight whitespace-nowrap"><Count to={ml} /><span className="text-sm font-medium text-soft"> ml</span></span></button>
+      <button type="button" onClick={() => void drink(date, size)} aria-label={`Add ${fmt(size)} ml of water`} className="grid min-h-14 w-11 shrink-0 place-items-center transition-transform active:scale-90"><span className="grid size-8 place-items-center rounded-full bg-water/20 text-water"><Plus size={19} strokeWidth={2.8} aria-hidden /></span></button>
+      {part != null && <TileBar part={part} color="var(--water)" />}
       {open && <WaterSheet date={date} onClose={() => setOpen(false)} />}
     </section>
   )

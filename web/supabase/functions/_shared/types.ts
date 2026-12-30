@@ -8,7 +8,11 @@ export interface AIRequest {
   maxTokens: number
 }
 export interface AIReply { text: string; usage: Usage }
-export interface Provider { name: string; model: string; complete(r: AIRequest, signal: AbortSignal): Promise<AIReply> }
+export interface Provider {
+  name: string; model: string
+  /** `onText` gets everything written so far, each time there is more. A provider that can't stream calls it once. */
+  complete(r: AIRequest, signal: AbortSignal, onText?: (soFar: string) => void): Promise<AIReply>
+}
 export class ProviderError extends Error {
   constructor(message: string, public retryable: boolean) { super(message) }
 }

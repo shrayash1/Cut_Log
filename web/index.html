@@ -8,8 +8,17 @@
     <meta name="theme-color" content="#000000" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <style>
+      html { background: #000; }
+      html[data-theme="light"] { background: #eef1f4; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+      #boot circle { fill: none; stroke: #2c2c2e; stroke-width: 9; }
+      html[data-theme="light"] #boot circle { stroke: #dfe4e9; }
+    </style>
+    <script>try { var t = localStorage.getItem('theme') || 'dark'; document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t } catch (e) { document.documentElement.dataset.theme = 'dark' }</script>
   </head>
   <body>
+    <div id="boot" aria-hidden="true"><svg width="132" height="132" viewBox="-60 -60 120 120"><circle r="52" /></svg></div>
     <div id="root"></div>
     <noscript>Cut Log needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>

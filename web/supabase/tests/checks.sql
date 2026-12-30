@@ -11,6 +11,7 @@ select ok(push_rows('[{"collection":"weight","id":"d1","data":{"kg":71},"updated
 select ok((select data->>'kg' from diary_rows) = '71', 'value after edits');
 select push_rows('[{"collection":"weight","id":"d2","data":{"kg":1},"updatedAt":99999999999999,"deleted":0}]');
 select ok((select updated_at from diary_rows where id = 'd2') < 99999999999999, 'future clock is capped');
+select ok(push_rows((select jsonb_agg(jsonb_build_object('collection', c, 'id', 'every', 'data', '{}'::jsonb, 'updatedAt', 1, 'deleted', 0)) from unnest(array['entry','meal','weight','day','profile','water','watergoal','notify','habits','nudge','body']) c)) = 11, 'every kind of row syncs');
 select denied($q$insert into diary_rows values (auth.uid(),'weight','x','{}',1,false,1)$q$, 'direct write');
 select denied('select * from api_calls', 'reading usage');
 select denied('select * from api_daily_cost', 'reading costs');
@@ -32,6 +33,7 @@ select ok((select refused is null from reserve_call('00000000-0000-0000-0000-000
 select ok((select refused = 'daily_limit' from reserve_call('00000000-0000-0000-0000-00000000000a','ip','scan',10,2,10,5)), 'daily limit');
 select ok((select refused = 'slow_down' from reserve_call('00000000-0000-0000-0000-00000000000a','ip','scan',2,9,10,5)), 'minute limit');
 select ok((select refused = 'daily_limit' from reserve_call('00000000-0000-0000-0000-00000000000b','ip','scan',10,9,2,5)), 'limit per network');
+select ok((select refused is null from reserve_call('00000000-0000-0000-0000-00000000000b','ip3','body',10,1,10,5)), 'body photo has its own allowance');
 update api_calls set status = 'error';
 select ok((select refused is null from reserve_call('00000000-0000-0000-0000-00000000000a','ip','scan',10,2,10,5)), 'failed calls are not charged');
 update api_calls set cost_usd = 6;

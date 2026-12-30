@@ -11,6 +11,8 @@ import { auth, type Provider } from '../services/backend'
 import { setTheme, type Theme, useTheme } from '../ui/theme'
 import { Button, Chip, fmt, Notice, Segments, Sheet, Title, toast } from '../ui/kit'
 import { DEMO } from './food'
+import { STYLES } from '../core/ideas'
+import { KitchenSheet } from './Ideas'
 import { BodyFields, type BodyForm, GOALS, RestoreButton, saveGoals, TargetFields } from './goals'
 
 let tap: { x: number; y: number } | undefined
@@ -21,7 +23,7 @@ function Row({ title, value, onClick }: { title: string; value: string; onClick:
 const Block = ({ title, children }: { title: string; children: ReactNode }) => <section className="border-t border-line pt-5"><h2 className="mb-1 text-2xl">{title}</h2>{children}</section>
 
 export default function Profile() {
-  const p = useProfile() ?? emptyProfile(), weights = useWeights() ?? [], theme = useTheme(), [open, setOpen] = useState<'targets' | 'body' | 'diet' | 'allergens' | null>(null)
+  const p = useProfile() ?? emptyProfile(), weights = useWeights() ?? [], theme = useTheme(), [open, setOpen] = useState<'targets' | 'body' | 'diet' | 'allergens' | 'kitchen' | null>(null)
   const toggle = (k: 'diets' | 'allergens', id: string) => void put('profile', 'me', { ...p, [k]: p[k].includes(id) ? p[k].filter(x => x !== id) : [...p[k], id] })
   const list = (ids: string[], names: Record<string, string>) => ids.map(i => names[i]).join(', ') || 'None set'
   return (
@@ -30,14 +32,15 @@ export default function Profile() {
       <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-14">
         <div className="grid gap-8">
           <Block title="Goals"><div className="divide-y divide-line"><Row title="Daily targets" value={`${fmt(p.targets.kcal)} kcal, ${p.targets.protein} g protein`} onClick={() => setOpen('targets')} /><Row title="Goal and body" value={`${GOALS.find(g => g[0] === p.goal)![1]}${p.goalKg ? `, ${fmt(p.goalKg, 1)} kg` : ''}`} onClick={() => setOpen('body')} /></div></Block>
-          <Block title="What you eat"><div className="divide-y divide-line"><Row title="Diet" value={list(p.diets, DIETS)} onClick={() => setOpen('diet')} /><Row title="Allergens to avoid" value={list(p.allergens, ALLERGENS)} onClick={() => setOpen('allergens')} /></div></Block>
-          <Block title="Appearance"><div onPointerDown={e => { tap = { x: e.clientX, y: e.clientY } }} onKeyDown={() => { tap = undefined }}><Segments<Theme> label="Theme" value={theme} onChange={t => setTheme(t, tap)} options={[['dark', 'Dark'], ['light', 'Light'], ['system', 'Automatic']]} /></div></Block>
+          <Block title="What you eat"><div className="divide-y divide-line"><Row title="Diet" value={list(p.diets, DIETS)} onClick={() => setOpen('diet')} /><Row title="Allergens to avoid" value={list(p.allergens, ALLERGENS)} onClick={() => setOpen('allergens')} /><Row title="Your kitchen" value={`${p.kitchen?.styles.map(s => STYLES[s]).join(', ') || 'All cooking styles'}${(p.kitchen?.people ?? 1) > 1 ? `, for ${p.kitchen!.people}` : ''}`} onClick={() => setOpen('kitchen')} /></div></Block>
+          <Block title="Appearance"><div onPointerDown={e => { tap = { x: e.clientX, y: e.clientY } }} onKeyDown={() => { tap = undefined }}><Segments<Theme> label="Theme" value={theme} onChange={t => setTheme(t, tap)} options={[['dark', 'Dark'], ['light', 'Light'], ['system', 'Automatic']]} /></div><p className="mt-5 mb-2 font-medium">Daily score on Today</p><Segments label="Daily score on Today" value={p.hideScore ? 'hide' : 'show'} options={[['show', 'Show'], ['hide', 'Hide']]} onChange={v => void put('profile', 'me', { ...p, hideScore: v === 'hide' })} /></Block>
         </div>
         <div className="grid gap-8"><AccountBlock />
           <Block title="Your data"><p className="mb-4 text-[15px] text-soft">Save a copy of your diary, or bring one in. Files from the first Cut Log work too.</p><div className="flex flex-wrap gap-3">{!DEMO && <Button onClick={async () => { try { await platform.saveFile(`cutlog-backup-${isoDate()}.json`, await exportAll()) } catch { toast("The backup couldn't be saved") } }}>Save a backup</Button>}<RestoreButton>Bring in a backup</RestoreButton></div></Block>
           <p className="px-2 text-sm text-soft">Food data from USDA FoodData Central and Open Food Facts (Open Database License). Photo results are estimates. Cut Log gives general information, not medical advice.</p></div>
       </div>
       {(open === 'targets' || open === 'body') && <GoalSheet key={open} p={p} weights={weights} mode={open} onClose={() => setOpen(null)} />}
+      {open === 'kitchen' && <KitchenSheet onClose={() => setOpen(null)} />}
       {open === 'diet' && <Sheet title="Diet" onClose={() => setOpen(null)}><p className="mb-4 text-soft">The coach keeps suggestions within these.</p><div className="flex flex-wrap gap-2">{Object.entries(DIETS).map(([k, l]) => <Chip key={k} on={p.diets.includes(k)} onClick={() => toggle('diets', k)}>{l}</Chip>)}</div></Sheet>}
       {open === 'allergens' && <Sheet title="Allergens to avoid" onClose={() => setOpen(null)}><p className="mb-4 text-soft">You'll see a warning when a packaged food lists one of these. A photo can't show allergens, so always check with whoever made the food.</p><div className="flex flex-wrap gap-2">{Object.entries(ALLERGENS).map(([k, l]) => <Chip key={k} on={p.allergens.includes(k)} onClick={() => toggle('allergens', k)}>{l}</Chip>)}</div></Sheet>}
     </div>
