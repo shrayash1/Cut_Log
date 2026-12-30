@@ -13,6 +13,7 @@ const F: Record<string, [string, number, number, number, number, number, number]
 }
 const foods: Record<string, Food> = Object.fromEntries(Object.entries(F).map(([id, [name, kcal, protein, carbs, fat, fiber, servingG]]) => [id, { source: 'custom', id, name, per100: { kcal, protein, carbs, fat, fiber } satisfies Nutrients, servingG }]))
 const item = (k: string, grams: number): Item => ({ id: `${k}${grams}`, name: foods[k]!.name, grams, food: foods[k]! })
+const jitter = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 41, 7) - 20
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 export async function samplePhoto(): Promise<Blob> {
@@ -34,7 +35,7 @@ export async function startDemo() {
   const today = isoDate(), rows: Row[] = []
   const profile: Profile = { goal: 'lose', sex: 'female', age: 31, heightCm: 168, activity: 'light', startKg: 78, goalKg: 68, targets: { kcal: 1850, protein: 125, carbs: 195, fat: 62, fiber: 28 }, diets: [], allergens: ['peanuts'] }
   rows.push({ collection: 'profile', id: 'me', data: profile, updatedAt: 1, deleted: 0 })
-  const add = (date: string, meal: Meal, name: string, items: Item[], h: number) => rows.push({ collection: 'entry', id: `${date}-${meal}-${name}`, data: { date, meal, name, items, loggedAt: parseDate(date).getTime() + h * 3600e3, origin: 'scan' } satisfies Entry, updatedAt: 1, deleted: 0 })
+  const add = (date: string, meal: Meal, name: string, items: Item[], h: number) => rows.push({ collection: 'entry', id: `${date}-${meal}-${name}`, data: { date, meal, name, items, loggedAt: parseDate(date).getTime() + (h * 60 + jitter(date + meal)) * 6e4, at: h * 60 + jitter(date + meal), origin: 'scan' } satisfies Entry, updatedAt: 1, deleted: 0 })
   for (let i = 13; i >= 0; i--) {
     const d = addDays(today, -i), v = [0, 30, -20, 45, 10, -35, 60][i % 7]!; if (i === 9) continue
     add(d, 'breakfast', i % 2 ? 'Oats with banana' : 'Eggs and roti', i % 2 ? [item('oats', 260 + v), item('banana', 118)] : [item('egg', 100), item('roti', 80)], 8)
@@ -43,6 +44,10 @@ export async function startDemo() {
     else add(d, 'snack', 'Apple', [item('apple', 180)], 16)
   }
   for (let i = 84; i >= 0; i -= 3) rows.push({ collection: 'weight', id: addDays(today, -i), data: { date: addDays(today, -i), kg: Math.round((73.6 + i * 0.052 + Math.sin(i * 1.7) * 0.45) * 10) / 10 }, updatedAt: 1, deleted: 0 })
+  const quick = (id: string, name: string, items: Item[], usual = false) => rows.push({ collection: 'meal', id, data: { name, items, quick: true, ...(usual && { usual }) }, updatedAt: 1, deleted: 0 })
+  quick('q1', '2 boiled eggs', [item('egg', 100)], true); quick('q2', 'Greek yogurt', [item('yogurt', 170)], true); quick('q3', 'Banana', [item('banana', 118)])
+  for (let i = 6; i >= 0; i--) for (let g = 0; g < (i ? 5 + (i * 3) % 4 : 3); g++) { const d = addDays(today, -i), at = 480 + g * 110; rows.push({ collection: 'water', id: `w${i}-${g}`, data: { date: d, ml: g % 3 === 2 ? 350 : 250, at, loggedAt: parseDate(d).getTime() + at * 6e4 }, updatedAt: 1, deleted: 0 }) }
+  rows.push({ collection: 'watergoal', id: 'me', data: { ml: 2000, sizes: [{ name: 'Glass', ml: 250 }, { name: 'Mug', ml: 350 }, { name: 'Bottle', ml: 500 }] }, updatedAt: 1, deleted: 0 })
   rows.push({ collection: 'meal', id: 'm1', data: { name: 'Dal bhat, my usual', items: [item('dal', 220), item('rice', 200), item('greens', 80)] }, updatedAt: 1, deleted: 0 })
   await importRows(rows)
   const seen = (name: string, search: string, grams: number, lo: number, hi: number, confidence: number, uncertain = false) => ({ name, search, grams, gramsMin: lo, gramsMax: hi, method: 'boiled' as const, confidence, uncertain })

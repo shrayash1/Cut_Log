@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Entry, Meal, Nutrients, Targets } from '../core/types'
 import { MEALS } from '../core/types'
 import { sumEntries } from '../core/nutrition'
-import { fmt } from './kit'
+import { Count, fmt, Roll } from './kit'
 
 export const MEAL_NAME: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' }
 
@@ -30,9 +30,9 @@ export function DayPlate({ entries, targets, selected, onSelect }: { entries: En
     <div className="relative mx-auto aspect-square w-full max-w-[26rem]">
       <svg viewBox="-150 -150 300 300" className="size-full overflow-visible" role="group" aria-label={`${fmt(total)} of ${fmt(target)} kilocalories eaten`}>
         <circle r="149" fill="var(--plate)" style={{ filter: 'drop-shadow(0 16px 20px rgb(var(--shade) / .17))' }} />
-        <circle r="129" fill="none" stroke="var(--ground)" strokeWidth="24" />
+        <circle r="129" fill="none" stroke="var(--sunk)" strokeWidth="24" />
         {arcs.map(a => <Arc key={a.m} r={129} width={24} from={a.from} size={a.size} color={`var(--${a.m})`} dim={!!show && show !== a.m} drawn={drawn} gap={0.5} />)}
-        {(['protein', 'carbs', 'fat'] as const).map((k, i) => { const r = 107 - i * 8.5; return <g key={k}><circle r={r} fill="none" stroke="var(--ground)" strokeWidth="3.6" /><Arc r={r} width={3.6} from={0} size={Math.min(1, macros[k] / Math.max(1, targets[k])) * 100} color={`var(--${k})`} drawn={drawn} /></g> })}
+        {(['protein', 'carbs', 'fat'] as const).map((k, i) => { const r = 107 - i * 8.5; return <g key={k}><circle r={r} fill="none" stroke="var(--sunk)" strokeWidth="3.6" /><Arc r={r} width={3.6} from={0} size={Math.min(1, macros[k] / Math.max(1, targets[k])) * 100} color={`var(--${k})`} drawn={drawn} /></g> })}
         {total > target && <line y1="-145" y2="-113" stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" transform={`rotate(${(target / whole) * 360})`} />}
         {arcs.filter(a => a.size > 0).map(a => (
           <circle key={a.m} r="131" fill="none" stroke="transparent" strokeWidth="36" pathLength={100} strokeDasharray={`${a.size} 100`} transform={`rotate(${-90 + a.from * 3.6})`} pointerEvents="stroke"
@@ -41,7 +41,7 @@ export function DayPlate({ entries, targets, selected, onSelect }: { entries: En
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-        <span className="num text-[clamp(3.6rem,20vw,5rem)] leading-[.9] tracking-tight">{fmt(show ? by[show].kcal : Math.abs(left))}</span>
+        <span className="num text-[clamp(4rem,22vw,5.6rem)] leading-none font-extrabold tracking-tight"><Roll value={fmt(show ? by[show].kcal : Math.abs(left))} /></span>
         <span className="mt-1.5 font-medium text-soft">{show ? `kcal, ${MEAL_NAME[show].toLowerCase()}` : left < 0 ? 'kcal over' : 'kcal left'}</span>
       </div>
     </div>
@@ -53,7 +53,7 @@ export function MacroKey({ now, targets }: { now: Nutrients; targets: Targets })
     <dl className="flex justify-between gap-3">
       {(['protein', 'carbs', 'fat'] as const).map(k => { const left = Math.round(targets[k] - now[k]); return (
         <div key={k} className="min-w-0 flex-1"><i aria-hidden className="mb-2 block h-1 w-9 rounded-full" style={{ background: `var(--${k})` }} />
-          <dd className="num text-2xl leading-none">{fmt(Math.abs(left))}<span className="ml-0.5 text-base">g</span></dd><dt className="mt-1 text-[15px] text-soft">{k} {left < 0 ? 'over' : 'left'}</dt></div>) })}
+          <dd className="num text-[1.75rem] leading-none font-extrabold"><Count to={Math.abs(left)} /><span className="ml-0.5 text-base">g</span></dd><dt className="mt-1 text-[15px] text-soft">{k} {left < 0 ? 'over' : 'left'}</dt></div>) })}
     </dl>
   )
 }
@@ -75,7 +75,7 @@ export function DateDot({ n, part, on, dot }: { n: number; part: number; on: boo
   return (
     <span className="relative grid size-10 place-items-center">
       <svg viewBox="-20 -20 40 40" className="absolute inset-0" aria-hidden>
-        <circle r="19.5" fill={on ? 'var(--go)' : 'var(--plate)'} /><circle r="17" fill="none" stroke="var(--coral)" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.min(1, part) * 100} 100`} transform="rotate(-90)" opacity={part > 0.02 ? 1 : 0} />
+        <circle r="19.5" fill={on ? 'var(--go)' : 'var(--plate)'} /><circle r="17" fill="none" stroke="var(--kcal)" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.min(1, part) * 100} 100`} transform="rotate(-90)" opacity={part > 0.02 ? 1 : 0} />
       </svg>
       <span className={`num relative text-[15px] ${on ? 'text-on-go' : ''}`}>{n}</span>{dot && !on && <span className="absolute -bottom-1.5 size-1 rounded-full bg-ink" />}
     </span>

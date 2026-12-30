@@ -9,7 +9,7 @@ import { platform, PhotoError, type PhotoSource } from '../platform'
 import { backend, explain } from '../services/backend'
 import { thumbnail } from '../services/photo'
 import { type Draft, type DraftItem, scanPhoto, toItems } from '../services/scan'
-import { Button, cx, fmt, Grams, IconButton, Notice, Sheet } from '../ui/kit'
+import { Button, cx, fmt, Grams, IconButton, Notice, Sheet, Title } from '../ui/kit'
 import { MiniPlate } from '../ui/Plate'
 import { AllergenWarning, DEMO, FoodSearch, kcalOf, Macros, sourceName } from './food'
 import { log, MealPicker } from './entry'
@@ -55,12 +55,12 @@ export default function Scan({ date, done }: { date: string; done: () => void })
   const working = phase.at === 'working'
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="text-[2.1rem]">Scan your plate</h1>
-      <div className="relative mt-4 aspect-[4/5] max-h-[62dvh] w-full overflow-hidden rounded-[34px] bg-[#241b35] text-white">
+      <Title>Scan your plate</Title>
+      <div className="relative mt-4 aspect-[4/5] max-h-[62dvh] w-full overflow-hidden rounded-[34px] bg-plate text-white">
         {photo ? <img src={photo.url} alt="Your meal" className="size-full object-cover" /> : <video ref={cam.video} muted playsInline className={cx('size-full object-cover', !cam.on && 'hidden')} />}
-        <div className="pointer-events-none absolute inset-7"><Corners />{working && <i aria-hidden className="sweep absolute inset-x-2 h-1 rounded-full bg-coral" />}</div>
+        <div className="pointer-events-none absolute inset-7"><Corners />{working && <i aria-hidden className="sweep absolute inset-x-2 h-1 rounded-full bg-accent" />}</div>
         {!photo && !cam.on && (
-          <div className="absolute inset-0 grid place-content-center gap-1 px-14 text-center"><p className="font-display text-2xl font-bold text-balance">Whole plate, from above</p><p className="text-white/80">A fork or spoon in the frame helps judge the size.</p>
+          <div className="absolute inset-0 grid place-content-center gap-1 px-14 text-center"><p className="font-display tight text-2xl font-bold text-balance">Whole plate, from above</p><p className="text-white/80">A fork or spoon in the frame helps judge the size.</p>
             {cam.can && <button type="button" onClick={cam.start} className="mx-auto mt-4 min-h-11 rounded-full bg-white/15 px-5 font-semibold">Turn on camera</button>}</div>
         )}
         {working && <p aria-live="polite" className="absolute inset-x-0 bottom-9 text-center text-lg font-semibold [text-shadow:0_1px_8px_#000]">{phase.stage === 'looking' ? 'Finding the foods' : 'Looking up nutrition'}</p>}
@@ -70,7 +70,7 @@ export default function Scan({ date, done }: { date: string; done: () => void })
         {photo ? <div className="flex justify-center gap-3">{phase.at === 'failed' && <Button kind="main" onClick={() => void look(photo.blob)}>Try again</Button>}<Button kind="quiet" onClick={reset}><RotateCcw size={18} />New photo</Button></div> : (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6">
             {DEMO ? <span /> : <IconButton label="Choose from photos" onClick={() => void pick('library')} className="size-14 justify-self-end bg-plate"><Images /></IconButton>}
-            <button type="button" aria-label="Take a photo" onClick={() => void (cam.on ? cam.grab().then(use) : DEMO ? import('../demo').then(m => m.samplePhoto()).then(use) : pick('camera'))} className="size-20 rounded-full bg-coral ring-4 ring-coral/40 ring-offset-4 ring-offset-ground transition-transform active:scale-90" /><span />
+            <button type="button" aria-label="Take a photo" onClick={() => void (cam.on ? cam.grab().then(use) : DEMO ? import('../demo').then(m => m.samplePhoto()).then(use) : pick('camera'))} className="size-20 rounded-full bg-accent ring-4 ring-accent/40 ring-offset-4 ring-offset-ground transition-transform active:scale-90" /><span />
           </div>
         )}
         {DEMO && phase.at === 'aim' && <p className="mt-6 text-center text-[15px] text-soft">This preview scans a sample plate. Your own photos work once the AI server is set up.</p>}
@@ -93,9 +93,9 @@ function Review({ draft, photo, url, date, onClose, onRescan, onSaved }: { draft
   async function save() { setBusy(true); await log({ date, meal, name: name.trim() || 'Meal', items: used, photo: await thumbnail(photo).catch(() => undefined), origin: 'scan' }); onSaved() }
   if (choose) return <Sheet key="choose" title={choose === 'new' ? 'Add a food' : 'Choose the food'} onClose={() => setChoose(null)}><FoodSearch initial={items.find(i => i.id === choose)?.name} onPick={picked} /></Sheet>
   return (
-    <Sheet key="review" title="Check your plate" onClose={onClose} footer={<Button kind="coral" className="w-full text-lg" disabled={!used.length || busy} onClick={() => void save()}>Add {fmt(t.kcal)} kcal to {meal === 'snack' ? 'snacks' : meal}</Button>}>
+    <Sheet key="review" title="Check your plate" onClose={onClose} footer={<Button kind="accent" className="w-full text-lg" disabled={!used.length || busy} onClick={() => void save()}>Add {fmt(t.kcal)} kcal to {meal === 'snack' ? 'snacks' : meal}</Button>}>
       <div className="flex items-center gap-4"><img src={url} alt="" className="size-20 shrink-0 rounded-full object-cover ring-4 ring-ground" />
-        <div className="min-w-0 flex-1"><input aria-label="Meal name" value={name} maxLength={80} onChange={e => setName(e.target.value)} className="w-full border-b-2 border-transparent bg-transparent font-display text-xl font-bold focus:border-ink focus:outline-none" /><Macros n={t} className="mt-1" /></div></div>
+        <div className="min-w-0 flex-1"><input aria-label="Meal name" value={name} maxLength={80} onChange={e => setName(e.target.value)} className="w-full border-b-2 border-transparent bg-transparent font-display tight text-xl font-bold focus:border-ink focus:outline-none" /><Macros n={t} className="mt-1" /></div></div>
       <div className="mt-4"><MealPicker value={meal} onChange={setMeal} /></div>
       <div className="mt-3 empty:hidden"><AllergenWarning items={used} avoid={avoid} /></div>
       <ul className="mt-3 divide-y divide-line">

@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Flame, Plus } from 'lucide-react'
 import { MEALS, type Entry, type Meal } from '../core/types'
 import { addDays, dayLabel, isoDate, parseDate } from '../core/dates'
+import { minutes } from '../core/habits'
 import { sumEntries } from '../core/nutrition'
 import { streak } from '../core/report'
 import { type Doc, put, remove, uid } from '../data/db'
 import { useEntries, useTargets } from '../data/hooks'
-import { cx, fmt, IconButton, toast } from '../ui/kit'
-import { DateDot, DayPlate, MacroKey, MEAL_NAME, MiniPlate } from '../ui/Plate'
-import { Macros } from './food'
-import { AddSheet, EntrySheet } from './entry'
+import { Count, cx, fmt, IconButton, Title, toast } from '../ui/kit'
+import { DateDot, DayPlate, MacroKey, MEAL_NAME } from '../ui/Plate'
+import { AddSheet, EntrySheet, log } from './entry'
+import { MealRow } from './MealRow'
+import { QuickPanel } from './Quick'
+import { WaterRow } from './Water'
 
 function WeekStrip({ date, onPick, entries, target }: { date: string; onPick: (d: string) => void; entries: Entry[]; target: number }) {
   const today = isoDate(), monday = addDays(date, -((parseDate(date).getDay() + 6) % 7))
@@ -29,20 +32,26 @@ function WeekStrip({ date, onPick, entries, target }: { date: string; onPick: (d
 }
 export default function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const today = isoDate(), t = useTargets(), near = useEntries(addDays(date, -7), addDays(date, 6)), long = useEntries(addDays(today, -120), today)
-  const [adding, setAdding] = useState<Meal | null>(null), [open, setOpen] = useState<Doc<'entry'> | null>(null), [seg, setSeg] = useState<Meal | null>(null)
+  const [adding, setAdding] = useState<Meal | null>(null), [open, setOpen] = useState<Doc<'entry'> | null>(null), [seg, setSeg] = useState<Meal | null>(null), [over, setOver] = useState<Meal | null>(null), list = useRef<HTMLDivElement>(null)
   const day = (near ?? []).filter(e => e.date === date).sort((a, b) => a.loggedAt - b.loggedAt), sum = sumEntries(day), before = (near ?? []).filter(e => e.date === addDays(date, -1))
   const run = streak(new Set((long ?? []).map(e => e.date)), today), go = (d: string) => { if (d <= today) { setDate(d); setSeg(null) } }
   async function copyYesterday() {
     const ids: string[] = []
-    for (const { id: _id, ...e } of before) { const id = uid(); ids.push(id); await put('entry', id, { ...e, date, loggedAt: Date.now() + ids.length }) }
+    for (const { id: _id, ...e } of before) { const id = uid(); ids.push(id); const now = new Date(); await put('entry', id, { ...e, date, loggedAt: now.getTime() + ids.length, at: minutes(now) }) }
     toast(`${ids.length} ${ids.length === 1 ? 'food' : 'foods'} copied`, () => { ids.forEach(i => void remove('entry', i)) })
   }
+  const again = (e: Entry, meal = e.meal, to = today) => void log({ date: to, meal, name: e.name, items: e.items, photo: e.photo, origin: 'saved' })
+  function del({ id, ...e }: Doc<'entry'>) { void remove('entry', id); toast(`${e.name} deleted`, () => { void put('entry', id, e) }) }
+  /** The meal under a height on screen, while a food is being moved. */
+  const mealAt = (y: number) => [...list.current!.querySelectorAll<HTMLElement>('[data-meal]')].find(s => { const r = s.getBoundingClientRect(); return y >= r.top && y < r.bottom })?.dataset.meal as Meal | undefined
+  function move({ id, ...e }: Doc<'entry'>, to?: Meal) { if (!to || to === e.meal) return; void put('entry', id, { ...e, meal: to }); toast(`${e.name} moved to ${MEAL_NAME[to].toLowerCase()}`, () => { void put('entry', id, e) }) }
+  const lastDinner = before.filter(e => e.meal === 'dinner')[0]
   return (
     <div>
       <header className="flex items-center justify-between gap-2">
-        <h1 className="text-[2.1rem]">{dayLabel(date)}</h1>
+        <Title>{dayLabel(date)}</Title>
         <div className="flex items-center">
-          {run > 1 && <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-plate py-1.5 pr-3 pl-2 text-[15px] font-semibold" title="Days in a row with food logged"><Flame size={18} className="text-coral" fill="currentColor" aria-hidden />{run}<span className="sr-only"> days in a row</span></span>}
+          {run > 1 && <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-plate py-1.5 pr-3 pl-2 text-[15px] font-semibold" title="Days in a row with food logged"><Flame size={18} className="text-accent-text" fill="currentColor" aria-hidden />{run}<span className="sr-only"> days in a row</span></span>}
           <IconButton label="Previous day" onClick={() => go(addDays(date, -1))}><ChevronLeft /></IconButton>
           <IconButton label="Next day" disabled={date >= today} onClick={() => go(addDays(date, 1))}><ChevronRight /></IconButton>
           <label className="relative grid size-11 place-items-center rounded-full focus-within:outline-2"><CalendarDays size={21} aria-hidden /><span className="sr-only">Go to a date</span>
@@ -56,29 +65,23 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
           <div className="mt-8"><MacroKey now={sum} targets={t} /></div>
           {sum.unknown > 0 && <p className="mt-4 text-center text-sm text-soft">{sum.unknown} {sum.unknown === 1 ? 'food has' : 'foods have'} no nutrition yet, so the real total is higher.</p>}
         </section>
-        <div className="mt-8 lg:mt-5">
-          {near && !day.length && before.length > 0 && <button type="button" onClick={() => void copyYesterday()} className="flex mb-4 min-h-14 w-full items-center justify-between gap-3 rounded-full bg-coral px-6 text-left font-semibold text-[#241b35]">Copy the day before<span className="num">{fmt(sumEntries(before).kcal)} kcal</span></button>}
-          {MEALS.map(m => {
+        <div className="mt-7 lg:mt-5">
+          <div className="mb-5 grid gap-3"><QuickPanel date={date} entries={long ?? []} /><WaterRow date={date} /></div>
+          {near && !day.length && before.length > 0 && <button type="button" onClick={() => void copyYesterday()} className="mb-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-full border border-dashed border-soft/50 px-5 text-left font-semibold">Copy the day before<span className="num text-lg">{fmt(sumEntries(before).kcal)} kcal</span></button>}
+          <div ref={list}>{MEALS.map(m => {
             const es = day.filter(e => e.meal === m), k = sumEntries(es).kcal
             return (
-              <section key={m} aria-label={MEAL_NAME[m]} className={cx('border-t border-line py-3 transition-opacity', seg && seg !== m && 'opacity-40')}>
+              <section key={m} data-meal={m} aria-label={MEAL_NAME[m]} className={cx('border-t border-line py-3 transition-opacity', seg && seg !== m && 'opacity-40', over === m && 'drop')}>
                 <div className="flex min-h-12 items-center gap-3">
                   <i className="size-3 rounded-full" style={{ background: `var(--${m})` }} aria-hidden /><h2 className="flex-1 text-xl">{MEAL_NAME[m]}</h2>
-                  {k > 0 && <span className="num text-lg">{fmt(k)}<span className="ml-1 font-sans text-sm font-medium text-soft">kcal</span></span>}
+                  {k > 0 && <span className="num text-xl"><Count to={k} /><span className="ml-1 text-sm font-medium text-soft">kcal</span></span>}
                   <IconButton label={`Add to ${MEAL_NAME[m].toLowerCase()}`} onClick={() => setAdding(m)} className="-mr-2 bg-tone"><Plus size={20} /></IconButton>
                 </div>
-                {es.map(e => {
-                  const n = sumEntries([e])
-                  return (
-                    <button key={e.id} type="button" onClick={() => setOpen(e)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-ctl p-2 text-left hover:bg-tone">
-                      <MiniPlate n={n} photo={e.photo} />
-                      <span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug font-medium">{e.name}</span><Macros n={n} className="mt-0.5" /></span><span className="num text-[17px]">{fmt(n.kcal)}</span>
-                    </button>
-                  )
-                })}
+                {es.map(e => <MealRow key={e.id} entry={e} onOpen={() => setOpen(e)} onDelete={() => del(e)} onAgain={() => again(e)} onOver={y => { const to = y == null ? null : mealAt(y) ?? null; setOver(to === e.meal ? null : to) }} onDrop={y => move(e, mealAt(y))} />)}
+                {m === 'lunch' && !es.length && day.length > 0 && lastDinner && <button type="button" onClick={() => again(lastDinner, 'lunch', date)} className="flex min-h-11 w-full items-center gap-2 text-left text-[15px] text-soft"><span className="min-w-0 truncate">Last night's {lastDinner.name.toLowerCase()} again?</span><span className="shrink-0 font-semibold text-accent-text">Add</span></button>}
               </section>
             )
-          })}
+          })}</div>
         </div>
       </div>
       {adding && <AddSheet date={date} meal={adding} onClose={() => setAdding(null)} />}

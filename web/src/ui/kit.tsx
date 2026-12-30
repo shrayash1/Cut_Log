@@ -1,12 +1,27 @@
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
 import { pushOverlay } from './overlay'
+import { useDecode, useTween } from './motion'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 export const fmt = (n: number, d = 0) => n.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 })
 
+/** Page heading. The scrambled letters are drawn over the real ones, so nothing moves and screen readers get plain text. */
+export function Title({ children }: { children: string }) {
+  const s = useDecode(children), on = s !== children
+  return <h1 className="relative text-[2.4rem]"><span className={cx(on && 'opacity-0')}>{children}</span>{on && <span aria-hidden className="absolute inset-0 overflow-visible">{s}</span>}</h1>
+}
+/** Digits that roll like an odometer. Keyed from the right, so units stay units when the length changes. */
+export function Roll({ value }: { value: string }) {
+  const cs = [...value]
+  return <><span className="sr-only">{value}</span><span aria-hidden>{cs.map((c, i) => { const k = cs.length - i; return /\d/.test(c)
+    ? <span key={k} className="od"><span style={{ transform: `translateY(-${c}em)`, transitionDelay: `${i * 40}ms` }}>{Array.from({ length: 10 }, (_, d) => <i key={d}>{d}</i>)}</span></span>
+    : <span key={k} className="inline-block align-bottom leading-none">{c}</span> })}</span></>
+}
+export function Count({ to }: { to: number }) { return <>{fmt(Math.round(useTween(to)))}</> }
+
 const KIND = {
-  main: 'bg-go text-on-go font-semibold', coral: 'bg-coral text-[#241b35] font-semibold', quiet: 'bg-tone text-ink font-medium', bare: 'text-ink font-medium', danger: 'bg-tone text-bad font-medium',
+  main: 'bg-go text-on-go font-semibold', accent: 'bg-accent text-on-accent font-semibold', quiet: 'bg-tone text-ink font-medium', bare: 'text-ink font-medium', danger: 'bg-tone text-bad font-medium',
 }
 export function Button({ kind = 'quiet', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: keyof typeof KIND }) {
   return <button type="button" {...p} className={cx('inline-flex min-h-12 items-center justify-center gap-2 rounded-ctl px-5 text-center transition-transform active:scale-[.97]', KIND[kind], className)} />
@@ -77,21 +92,22 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
 export function Notice({ children, tone = 'soft' }: { children: ReactNode; tone?: 'soft' | 'bad' }) {
   return <p role={tone === 'bad' ? 'alert' : undefined} className={cx('rounded-ctl bg-tone px-4 py-3 text-[15px]', tone === 'bad' ? 'text-bad' : 'text-soft')}>{children}</p>
 }
-interface ToastItem { id: number; text: string; undo?: () => void }
+interface ToastItem { id: number; text: string; undo?: () => void; out?: boolean }
 let toasts: ToastItem[] = [], n = 0
-const subs = new Set<() => void>(), emit = () => subs.forEach(f => f())
-const drop = (id: number) => { toasts = toasts.filter(t => t.id !== id); emit() }
+const subs = new Set<() => void>(), set = (t: ToastItem[]) => { toasts = t; subs.forEach(f => f()) }
+const drop = (id: number) => { set(toasts.map(t => (t.id === id ? { ...t, out: true } : t))); setTimeout(() => set(toasts.filter(t => t.id !== id)), 300) }
+/** Newest in front; up to four stay stacked behind it so each Undo stays reachable. */
 export function toast(text: string, undo?: () => void) {
-  const id = ++n; toasts = [...toasts.slice(-1), { id, text, undo }]; emit()
-  setTimeout(() => drop(id), undo ? 6000 : 3000)
+  const id = ++n; set([{ id, text, undo }, ...toasts].slice(0, 4))
+  setTimeout(() => drop(id), undo ? 6000 : 3500)
 }
 export function Toasts() {
   const list = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => toasts)
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-2 lg:bottom-8">
-      {list.map(t => (
-        <div key={t.id} className="toast pointer-events-auto flex min-h-12 items-center gap-4 rounded-full bg-go px-5 text-on-go">
-          <span>{t.text}</span>{t.undo && <button type="button" className="min-h-11 font-semibold text-coral" onClick={() => { t.undo!(); drop(t.id) }}>Undo</button>}
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex flex-col-reverse items-center gap-2 lg:bottom-8">
+      {list.map((t, i) => (
+        <div key={t.id} data-behind={i > 0} data-out={t.out} className="toast pointer-events-auto flex min-h-12 max-w-md items-center gap-4 rounded-[14px] bg-go px-4 text-[15px] font-semibold text-on-go shadow-[0_8px_24px_rgb(0_0_0/.35)]">
+          <span>{t.text}</span>{t.undo && <button type="button" className="min-h-11 font-extrabold text-undo" onClick={() => { t.undo!(); drop(t.id) }}>Undo</button>}
         </div>
       ))}
     </div>

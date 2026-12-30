@@ -52,9 +52,10 @@ export function parseLegacy(input: unknown): Row[] {
     p.startKg = num(c.startWeight) || undefined; p.goalKg = num(c.goalWeight) || undefined
     if (p.startKg && p.goalKg) p.goal = p.goalKg < p.startKg ? 'lose' : p.goalKg > p.startKg ? 'gain' : 'maintain'
     rows.push({ collection: 'profile', id: 'me', data: p, updatedAt: 1, deleted: 0 })
+    const usual = Array.isArray(c.usual) ? c.usual.map(String) : []
     if (Array.isArray(c.presets)) c.presets.forEach((x, i) => {
       const m = obj(x), name = String(m.name ?? '').trim()
-      if (name) rows.push({ collection: 'meal', id: `legacy-${String(m.id ?? i)}`, data: { name, items: [{ id: 'i0', name, manual: nutrients(m) }] }, updatedAt: 1, deleted: 0 })
+      if (name) rows.push({ collection: 'meal', id: `legacy-${String(m.id ?? i)}`, data: { name, quick: true, ...(usual.includes(String(m.id)) && { usual: true }), items: [{ id: 'i0', name, manual: nutrients(m) }] }, updatedAt: 1, deleted: 0 })
     })
   }
   if (!rows.length) throw new Error('No Cut Log data found in that file.')

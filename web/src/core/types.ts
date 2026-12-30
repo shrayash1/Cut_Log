@@ -37,9 +37,39 @@ export interface Entry {
   /** small data-URL thumbnail */
   photo?: string
   loggedAt: number
+  /** local minutes since midnight when it was logged; stays true after travelling */
+  at?: number
   origin: 'manual' | 'search' | 'scan' | 'saved' | 'import'
 }
-export interface SavedMeal { name: string; items: Item[]; photo?: string }
+export interface SavedMeal {
+  name: string; items: Item[]; photo?: string
+  /** shown as a one-tap button on Today */
+  quick?: boolean
+  /** part of "the usual", logged together */
+  usual?: boolean
+}
+export interface Water { date: string; ml: number; at: number; loggedAt: number }
+/** `ml` is missing until the person chooses a goal: there is no amount that suits everyone. */
+export interface WaterGoal { ml?: number; sizes: { name: string; ml: number }[] }
+export type ReminderKind = Meal | 'water' | 'weekly'
+/** Times are local minutes since midnight. */
+export interface MealReminder { on: boolean; weekday: number; weekend: number; days: 'all' | 'weekdays' | 'weekends' }
+export interface ReminderPrefs {
+  meals: Record<Meal, MealReminder>
+  water: { on: boolean; every: number }
+  weekly: { on: boolean; day: number; at: number }
+  circle: boolean
+  quiet: { from: number; to: number }
+  snooze: number
+  perDay: number
+  /** follow the diary; off means the chosen times are used as they are */
+  learn: boolean
+  /** days of history to learn from */
+  window: number
+}
+/** What the person corrected, and when learning was last reset. */
+export interface HabitFix { since?: string; set: Partial<Record<Meal, { weekday: number; weekend: number }>> }
+export interface ReminderEvent { date: string; kind: ReminderKind; at: number; outcome: 'opened' | 'snoozed' | 'dismissed' | 'ignored' | 'logged' }
 export interface Weight { date: string; kg: number }
 export interface DayInfo { date: string; steps?: number }
 
@@ -58,6 +88,8 @@ export interface Profile {
   targets: Targets
   diets: string[]
   allergens: string[]
+  /** suggested quick-log foods the person removed */
+  quickHidden?: string[]
 }
 
 /** One synced row. The local store and the server table have the same shape. */
@@ -67,6 +99,11 @@ export interface DataOf {
   weight: Weight
   day: DayInfo
   profile: Profile
+  water: Water
+  watergoal: WaterGoal
+  notify: ReminderPrefs
+  habits: HabitFix
+  nudge: ReminderEvent
 }
 export type Collection = keyof DataOf
 export interface Row<C extends Collection = Collection> {

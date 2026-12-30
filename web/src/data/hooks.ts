@@ -2,7 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { emptyProfile } from '../core/goals'
 import { isoDate, addDays } from '../core/dates'
 import type { Profile } from '../core/types'
+import { defaultWater } from '../core/water'
 import { all, between, one } from './db'
+export const useWater = (from: string, to: string) => useLiveQuery(() => between('water', from, to), [from, to])
+export const useWaterGoal = () => useLiveQuery(async () => (await one('watergoal', 'me')) ?? defaultWater(), [])
 /** undefined while loading, null when the person hasn't set anything up. */
 export const useProfile = (): Profile | null | undefined => useLiveQuery(async () => (await one('profile', 'me')) ?? null, [])
 export const useTargets = () => (useProfile() ?? emptyProfile()).targets

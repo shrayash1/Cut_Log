@@ -9,10 +9,11 @@ import { platform } from '../platform'
 import { deleteAccount, finishJoin, retryJoin, signIn, signOut, syncNow, unsynced, useAccount } from '../services/account'
 import { auth, type Provider } from '../services/backend'
 import { setTheme, type Theme, useTheme } from '../ui/theme'
-import { Button, Chip, fmt, Notice, Segments, Sheet, toast } from '../ui/kit'
+import { Button, Chip, fmt, Notice, Segments, Sheet, Title, toast } from '../ui/kit'
 import { DEMO } from './food'
 import { BodyFields, type BodyForm, GOALS, RestoreButton, saveGoals, TargetFields } from './goals'
 
+let tap: { x: number; y: number } | undefined
 const NAMES: Record<Provider, string> = { google: 'Google', apple: 'Apple' }
 function Row({ title, value, onClick }: { title: string; value: string; onClick: () => void }) {
   return <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center gap-3 py-2 text-left"><span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="block truncate text-[15px] text-soft">{value}</span></span><ChevronRight size={20} className="shrink-0 text-soft" aria-hidden /></button>
@@ -25,12 +26,12 @@ export default function Profile() {
   const list = (ids: string[], names: Record<string, string>) => ids.map(i => names[i]).join(', ') || 'None set'
   return (
     <div>
-      <h1 className="text-[2.1rem]">Profile</h1>
+      <Title>Profile</Title>
       <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-14">
         <div className="grid gap-8">
           <Block title="Goals"><div className="divide-y divide-line"><Row title="Daily targets" value={`${fmt(p.targets.kcal)} kcal, ${p.targets.protein} g protein`} onClick={() => setOpen('targets')} /><Row title="Goal and body" value={`${GOALS.find(g => g[0] === p.goal)![1]}${p.goalKg ? `, ${fmt(p.goalKg, 1)} kg` : ''}`} onClick={() => setOpen('body')} /></div></Block>
           <Block title="What you eat"><div className="divide-y divide-line"><Row title="Diet" value={list(p.diets, DIETS)} onClick={() => setOpen('diet')} /><Row title="Allergens to avoid" value={list(p.allergens, ALLERGENS)} onClick={() => setOpen('allergens')} /></div></Block>
-          <Block title="Appearance"><Segments<Theme> label="Theme" value={theme} onChange={setTheme} options={[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']]} /></Block>
+          <Block title="Appearance"><div onPointerDown={e => { tap = { x: e.clientX, y: e.clientY } }} onKeyDown={() => { tap = undefined }}><Segments<Theme> label="Theme" value={theme} onChange={t => setTheme(t, tap)} options={[['dark', 'Dark'], ['light', 'Light'], ['system', 'Automatic']]} /></div></Block>
         </div>
         <div className="grid gap-8"><AccountBlock />
           <Block title="Your data"><p className="mb-4 text-[15px] text-soft">Save a copy of your diary, or bring one in. Files from the first Cut Log work too.</p><div className="flex flex-wrap gap-3">{!DEMO && <Button onClick={async () => { try { await platform.saveFile(`cutlog-backup-${isoDate()}.json`, await exportAll()) } catch { toast("The backup couldn't be saved") } }}>Save a backup</Button>}<RestoreButton>Bring in a backup</RestoreButton></div></Block>

@@ -1,33 +1,36 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/gabarito';
-@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/archivo/wdth.css';
 
-/* Porcelain by day, aubergine by night. Coral belongs to calories and to Scan; blue, amber and green to the macros. */
+/* The original Cut Log look: true black, soft grey surfaces, marigold for protein and actions, teal for calories, condensed Archivo numerals. */
 :root {
-  color-scheme: light;
-  --ground: #e9edf4; --plate: #ffffff; --sunk: #dfe4ee; --ink: #241b35; --soft: #5d5570; --line: #cfd6e4;
-  --coral: #ff7d66; --protein: #3c78e6; --carbs: #e89a1c; --fat: #5fa833;
-  --breakfast: #ffb79f; --lunch: #ff7d66; --dinner: #d8452f; --snack: #8b2f56;
-  --tone: var(--plate); --bad: #b3261e; --good: #2f7a3d; --go: #241b35; --on-go: #ffffff; --shade: 36 27 53;
-}
-:root[data-theme='dark'] {
   color-scheme: dark;
-  --ground: #1d152c; --plate: #2c2140; --sunk: #140e20; --ink: #f3effa; --soft: #b3a8c9; --line: #43355e;
-  --coral: #ff8a73; --protein: #78a6ff; --carbs: #f7b84a; --fat: #8fd15f;
-  --breakfast: #ffc9b5; --lunch: #ff8a73; --dinner: #e5553d; --snack: #c2608d;
-  --bad: #ff9a8f; --good: #8fd99b; --go: #f3effa; --on-go: #241b35; --shade: 8 4 16;
+  --ground: #000000; --plate: #1c1c1e; --sunk: #2c2c2e; --ink: #f2f2f7; --soft: #98989f; --line: #2c2c2e;
+  --accent: #f2a93b; --accent-text: #f2a93b; --on-accent: #171006; --accent-soft: #3a2911; --kcal: #46c4af;
+  --protein: #f2a93b; --carbs: #909bff; --fat: #ff7d8e; --water: #6cc6f2;
+  --breakfast: #a5e8dc; --lunch: #46c4af; --dinner: #1c8d7c; --snack: #5c93b5;
+  --tone: var(--plate); --bad: #ff7a6b; --good: #46c4af; --go: #f2f2f7; --on-go: #000000; --undo: #96560a; --bar: 18 18 20; --shade: 0 0 0;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ground: #eef1f4; --plate: #ffffff; --sunk: #dce1e6; --ink: #141a22; --soft: #5b6673; --line: #dce1e6;
+  --accent: #f2a93b; --accent-text: #96560a; --accent-soft: #fbead2; --kcal: #0f8c79;
+  --protein: #d6850f; --carbs: #4f59d8; --fat: #cf4460; --water: #1f7fb0;
+  --breakfast: #86d3c5; --lunch: #0f8c79; --dinner: #0a5a4f; --snack: #44809e;
+  --bad: #b3261e; --good: #0f7c6c; --go: #141a22; --on-go: #ffffff; --undo: #f2a93b; --bar: 255 255 255; --shade: 20 26 34;
 }
 @theme inline {
   --color-tone: var(--tone); --color-ground: var(--ground); --color-plate: var(--plate); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
-  --color-coral: var(--coral); --color-protein: var(--protein); --color-carbs: var(--carbs); --color-fat: var(--fat);
+  --color-accent: var(--accent); --color-accent-text: var(--accent-text); --color-on-accent: var(--on-accent); --color-accent-soft: var(--accent-soft); --color-kcal: var(--kcal); --color-undo: var(--undo);
+  --color-protein: var(--protein); --color-carbs: var(--carbs); --color-fat: var(--fat); --color-water: var(--water);
   --color-bad: var(--bad); --color-good: var(--good); --color-go: var(--go); --color-on-go: var(--on-go);
-  --font-sans: 'Figtree Variable', system-ui, sans-serif; --font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
-  --radius-panel: 28px; --radius-ctl: 14px;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif; --font-display: 'Archivo Variable', system-ui, sans-serif;
+  --radius-panel: 16px; --radius-ctl: 11px;
 }
 @layer base {
   html { background: var(--ground); color: var(--ink); -webkit-tap-highlight-color: transparent; }
   body { font-family: var(--font-sans); font-size: 16px; line-height: 1.45; overflow-x: clip; }
-  h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+  h1, h2, h3 { font-weight: 700; font-stretch: 88%; line-height: 1.1; text-wrap: balance; }
+  h1 { font-weight: 800; font-stretch: 72%; letter-spacing: -.01em; }
   button { cursor: pointer; }
   button:disabled { cursor: default; opacity: .45; }
   :focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
@@ -37,29 +40,52 @@
   ::placeholder { color: var(--soft); opacity: 1; }
 }
 @layer components {
-  .num { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .num { font-weight: 700; font-stretch: 72%; font-variant-numeric: tabular-nums; }
+  .tight { font-stretch: 72%; }
   .field { width: 100%; min-height: 48px; border-radius: var(--radius-ctl); background: var(--tone); border: 1.5px solid transparent; padding: 0 14px; }
   .field:focus { outline: none; border-color: var(--ink); }
   textarea.field { padding-block: 12px; }
   .panel, dialog.sheet { --tone: var(--ground); }
+  :root:not([data-theme='light']) dialog.sheet { --tone: var(--sunk); --line: #3a3a3c; }
   .panel { background: var(--plate); border-radius: var(--radius-panel); }
 }
 dialog.sheet {
   position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 560px; max-height: 92dvh; border: 0; padding: 0;
-  background: var(--plate); color: var(--ink); border-radius: 30px 30px 0 0; overflow: hidden; flex-direction: column;
+  background: var(--plate); color: var(--ink); border-radius: 22px 22px 0 0; overflow: hidden; flex-direction: column;
   transition: transform .32s cubic-bezier(.2, .85, .25, 1), overlay .32s allow-discrete, display .32s allow-discrete; transform: translateY(100%);
 }
 dialog.sheet[open] { display: flex; transform: none; }
 @starting-style { dialog.sheet[open] { transform: translateY(100%); } }
-dialog.sheet::backdrop { background: rgb(var(--shade) / .5); transition: opacity .25s; }
+dialog.sheet::backdrop { background: rgb(0 0 0 / .55); transition: opacity .25s; }
 @starting-style { dialog.sheet[open]::backdrop { opacity: 0; } }
 @media (min-width: 800px) {
-  dialog.sheet { inset: 0; margin: auto; height: fit-content; border-radius: 30px; transform: translateY(24px) scale(.98); }
+  dialog.sheet { inset: 0; margin: auto; height: fit-content; border-radius: 22px; transform: translateY(24px) scale(.98); }
   @starting-style { dialog.sheet[open] { transform: translateY(24px) scale(.98); } }
 }
 .arc { transition: stroke-dasharray 1s cubic-bezier(.3, .8, .3, 1), transform 1s cubic-bezier(.3, .8, .3, 1), opacity .25s; }
-.toast { animation: rise .28s cubic-bezier(.2, .85, .25, 1); }
-@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+.toast { animation: rise .35s cubic-bezier(.2, .9, .3, 1.2); transition: transform .3s, opacity .3s; }
+.toast[data-behind='true'] { transform: scale(.95); opacity: .85; }
+.toast[data-out='true'] { transform: translateY(12px) scale(.96); opacity: 0; }
+@keyframes rise { from { transform: translateY(24px) scale(.92); opacity: 0; } }
+
+/* digits roll to their new value */
+.od { display: inline-block; height: 1em; line-height: 1; overflow: hidden; vertical-align: bottom; }
+.od > span { display: flex; flex-direction: column; transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.od i { display: block; height: 1em; line-height: 1; font-style: normal; }
+
+/* diary rows: swipe left to delete, right to log again, hold to lift and move */
+.mrow { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-ctl); transition: height .28s ease, opacity .28s ease; }
+.mrow::before { content: ''; position: absolute; inset: 1px; z-index: -1; border-radius: inherit; background: linear-gradient(90deg, #0f7c6c 50%, #b3261e 50%); visibility: hidden; }
+.mrow > p { position: absolute; inset: 0; z-index: -1; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-weight: 700; font-size: 14px; color: #fff; visibility: hidden; }
+.mrow[data-drag='swipe']::before, .mrow[data-drag='swipe'] > p { visibility: visible; }
+.mrow > button { background: var(--ground); touch-action: pan-y; transition: transform .25s cubic-bezier(.2, .9, .3, 1), box-shadow .2s; -webkit-touch-callout: none; user-select: none; }
+.mrow[data-drag] > button { transition: box-shadow .2s; }
+.mrow[data-drag='lift'] { z-index: 20; overflow: visible; }
+.mrow[data-drag='lift'] > button { background: var(--plate); box-shadow: 0 14px 30px rgb(0 0 0 / .45); }
+.drop { background: var(--accent-soft); border-radius: var(--radius-ctl); }
+
+/* the theme spreads from where it was tapped */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .sweep { animation: sweep 1.9s ease-in-out infinite alternate; }
 @keyframes sweep { from { top: 6%; } to { top: 92%; } }
 .pulse-soft { animation: soft 1.2s ease-in-out infinite alternate; }

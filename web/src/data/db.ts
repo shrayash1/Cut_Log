@@ -34,7 +34,7 @@ export async function remove(collection: Collection, id: string) {
 export type Doc<C extends Collection> = DataOf[C] & { id: string }
 const live = <C extends Collection>(rs: LocalRow[]) => rs.filter(r => !r.deleted).map(r => ({ ...(r.data as DataOf[C]), id: r.id }))
 export const all = async <C extends Collection>(c: C): Promise<Doc<C>[]> => live<C>(await db.rows.where('collection').equals(c).toArray())
-export const between = async <C extends 'entry' | 'weight' | 'day'>(c: C, from: string, to: string): Promise<Doc<C>[]> =>
+export const between = async <C extends 'entry' | 'weight' | 'day' | 'water' | 'nudge'>(c: C, from: string, to: string): Promise<Doc<C>[]> =>
   live<C>(await db.rows.where('[collection+date]').between([c, from], [c, to], true, true).toArray())
 export const one = async <C extends Collection>(c: C, id: string) => {
   const r = await db.rows.get([c, id]); return r && !r.deleted ? (r.data as DataOf[C]) : undefined

@@ -15,9 +15,9 @@ export function sourceName(i: Item) {
 }
 export function Macros({ n, className }: { n: Nutrients; className?: string }) {
   return (
-    <span className={cx('flex flex-wrap gap-x-3 text-sm text-soft', className)}>
+    <span className={cx('flex flex-wrap gap-x-2.5 text-[13.5px] text-soft', className)}>
       {([['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']] as const).map(([k, l]) => (
-        <span key={k} className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: `var(--${k})` }} aria-hidden />{l} {fmt(n[k])} g</span>
+        <span key={k} className="inline-flex items-center gap-1"><i className="size-2 rounded-full" style={{ background: `var(--${k})` }} aria-hidden />{l} {fmt(n[k])} g</span>
       ))}
     </span>
   )
