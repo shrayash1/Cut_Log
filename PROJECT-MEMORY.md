@@ -39,4 +39,5 @@ Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
   - Handoff Full writes `HANDOFF.md` into the repo. Don't commit that file if it holds diary data.
   - Its 21% saving comes from its own benchmark of 4 tasks, 3 runs each, on API prices. Expect less on a plan.
   - Its bug form posts a public GitHub issue. Never paste diary data there.
+- **[caveman](https://github.com/juliusbrussee/caveman)** (Apache-2.0 / MIT): makes replies terse and includes "read less" tools. **Verdict: skip for now.** Its savings headline comes from Auto, which needs a Caveman account and sends your latest asks, your CLAUDE.md and memory to its cloud. On this public repo with health data, that is a privacy risk. Its CLI telemetry (IP address, install ID) is on by default. Its numbers are the author's own and partly unresolved. Revisit only the terse-reply mode, on your own computer, with `caveman telemetry off` and Auto never signed in. Context-mode already covers the "read less" side.
 - Turn off connectors and plugins this project doesn't need: their descriptions are loaded into every session.
