@@ -12,6 +12,7 @@ import { thumbnail } from '../services/photo'
 import { type Draft, type DraftItem, scanPhoto, toItems } from '../services/scan'
 import { Button, cx, fmt, Grams, IconButton, Notice, Sheet, Title } from '../ui/kit'
 import { MiniPlate } from '../ui/Plate'
+import { setShutter } from '../ui/shutter'
 import { AllergenWarning, DEMO, FoodSearch, kcalOf, Macros, sourceName } from './food'
 import { log, MealPicker } from './entry'
 
@@ -55,6 +56,12 @@ export default function Scan({ date, done }: { date: string; done: () => void })
     backend?.wake(true)
     try { use(await platform.pickPhoto(from)) } catch (e) { setPhase({ at: 'failed', text: e instanceof PhotoError && e.code === 'denied' ? 'Camera access is off. Turn it on in your phone settings under Apps, Cut Log, Permissions, or choose a photo instead.' : "The photo couldn't be opened. Try again." }) }
   }
+  const shoot = () => void (cam.on ? cam.grab().then(use) : DEMO ? import('../demo').then(m => m.samplePhoto()).then(use) : pick('camera'))
+  // on phones the shutter is the centre button of the bar
+  const mode = phase.at === 'working' ? 'busy' : photo ? 'again' : 'aim', since = useRef(0), press = useRef(shoot)
+  press.current = () => { if (mode === 'aim') return shoot(); if (mode === 'again' || performance.now() - since.current > 600) reset() } // a double tap on the shutter must not cancel
+  useEffect(() => { since.current = performance.now(); setShutter({ mode, press: () => press.current() }) }, [mode])
+  useEffect(() => () => setShutter(null), [])
   const guest = useAccount().status === 'guest', working = phase.at === 'working'
   return (
     <div className="mx-auto max-w-xl">
@@ -70,10 +77,10 @@ export default function Scan({ date, done }: { date: string; done: () => void })
       </div>
       <div className="mt-5 min-h-24">
         {phase.at === 'failed' && <div className="mb-4"><Notice tone="bad">{phase.text}</Notice>{phase.limit && guest && <div className="mt-3 grid gap-2"><p className="text-[15px] text-soft">Signed-in accounts get more scans each day.</p>{auth!.providers.includes('google') && <Button kind="main" onClick={() => void signIn('google')}>Continue with Google</Button>}</div>}</div>}
-        {photo ? <div className="flex justify-center gap-3">{phase.at === 'failed' && <Button kind="main" onClick={() => void look(photo.blob)}>Try again</Button>}<Button kind="quiet" onClick={reset}><RotateCcw size={18} />New photo</Button></div> : (
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6">
-            {DEMO ? <span /> : <IconButton label="Choose from photos" onClick={() => void pick('library')} className="size-14 justify-self-end bg-plate"><Images /></IconButton>}
-            <button type="button" aria-label="Take a photo" onClick={() => void (cam.on ? cam.grab().then(use) : DEMO ? import('../demo').then(m => m.samplePhoto()).then(use) : pick('camera'))} className="size-20 rounded-full bg-accent ring-4 ring-accent/40 ring-offset-4 ring-offset-ground transition-transform active:scale-90" /><span />
+        {photo ? <div className="flex justify-center gap-3">{phase.at === 'failed' && <Button kind="main" onClick={() => void look(photo.blob)}>Try again</Button>}<Button kind="quiet" className="hidden lg:inline-flex" onClick={reset}><RotateCcw size={18} />New photo</Button></div> : (
+          <div className="flex items-center justify-center gap-6">
+            {!DEMO && <Button onClick={() => void pick('library')}><Images size={19} />Choose from photos</Button>}
+            <button type="button" aria-label="Take photo" onClick={shoot} className="hidden size-20 rounded-full bg-accent ring-4 ring-accent/40 ring-offset-4 ring-offset-ground transition-transform active:scale-90 lg:block" />
           </div>
         )}
         {DEMO && phase.at === 'aim' && <p className="mt-6 text-center text-[15px] text-soft">This preview scans a sample plate. Your own photos work once the AI server is set up.</p>}

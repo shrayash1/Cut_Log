@@ -9,7 +9,7 @@
   --accent: #f2a93b; --accent-text: #f2a93b; --on-accent: #171006; --accent-soft: #3a2911; --kcal: #46c4af;
   --protein: #f2a93b; --carbs: #909bff; --fat: #ff7d8e; --fiber: #a9cf5f; --water: #6cc6f2;
   --breakfast: #a5e8dc; --lunch: #46c4af; --dinner: #1c8d7c; --snack: #5c93b5;
-  --tone: var(--plate); --bad: #ff7a6b; --good: #46c4af; --go: #f2f2f7; --on-go: #000000; --undo: #96560a; --bar: 18 18 20; --shade: 0 0 0;
+  --tone: var(--plate); --bad: #ff7a6b; --good: #46c4af; --go: #f2f2f7; --on-go: #000000; --undo: #96560a; --bar: 18 18 20; --shade: 0 0 0; --rim: 255 255 255 / .16; --glass: 255 255 255; --shine: .6;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -17,7 +17,7 @@
   --accent: #f2a93b; --accent-text: #96560a; --accent-soft: #fbead2; --kcal: #0f8c79;
   --protein: #d6850f; --carbs: #4f59d8; --fat: #cf4460; --fiber: #64890f; --water: #1f7fb0;
   --breakfast: #86d3c5; --lunch: #0f8c79; --dinner: #0a5a4f; --snack: #44809e;
-  --bad: #b3261e; --good: #0f7c6c; --go: #141a22; --on-go: #ffffff; --undo: #f2a93b; --bar: 255 255 255; --shade: 20 26 34;
+  --bad: #b3261e; --good: #0f7c6c; --go: #141a22; --on-go: #ffffff; --undo: #f2a93b; --bar: 255 255 255; --shade: 20 26 34; --rim: 20 26 34 / .13; --glass: 90 110 130; --shine: .95;
 }
 @theme inline {
   --color-tone: var(--tone); --color-ground: var(--ground); --color-plate: var(--plate); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
@@ -92,6 +92,35 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .55); transition: opacity .25s;
 .mrow[data-drag='lift'] { z-index: 20; overflow: visible; }
 .mrow[data-drag='lift'] > button { background: var(--plate); box-shadow: 0 14px 30px rgb(0 0 0 / .45); }
 .drop { background: var(--accent-soft); border-radius: var(--radius-ctl); }
+
+/* tab bar: the skin is one flat shape (bar and swells together), so where they overlap nothing shows */
+.nav-skin { position: absolute; inset: 0; background: rgb(var(--bar)); opacity: .93; filter: drop-shadow(0 -1px 0 rgb(var(--rim))); }
+.nav-skin > div { height: 0; }
+.hump { justify-self: center; align-self: end; grid-row: 1; fill: rgb(var(--bar)); max-width: none; margin-bottom: -.5px; transform: scaleY(0); transform-origin: 50% 100%; transition: transform .3s cubic-bezier(.4, -.5, .6, 1); }
+.hump[data-on] { transform: none; transition: transform .55s cubic-bezier(.3, 1.7, .5, 1) .32s; transition-timing-function: linear(0, .3 7%, .95 18%, 1.3 28%, 1.34 34%, 1.08 48%, .93 60%, .95 68%, 1.02 84%, 1); }
+.ball { position: relative; width: 100%; height: 100%; border-radius: 50%; color: var(--accent-text); transform-origin: 50% 90%; backdrop-filter: blur(5px) saturate(1.5); background: radial-gradient(circle at 33% 20%, rgb(255 255 255 / var(--shine)), transparent 34%), linear-gradient(155deg, rgb(var(--glass) / .3), rgb(var(--glass) / .08) 60%, rgb(var(--glass) / .2)); box-shadow: inset 0 0 0 1px rgb(var(--glass) / .26), inset 0 -7px 12px rgb(var(--glass) / .1), 0 5px 14px rgb(var(--shade) / .34); }
+.ball svg { position: absolute; inset: 0; margin: auto; opacity: 0; transform: scale(.5); transition: opacity .12s, transform .12s; }
+.ball svg[data-on] { opacity: 1; transform: none; transition: opacity .16s .2s, transform .3s cubic-bezier(.3, 1.6, .5, 1) .2s; }
+.shutter-face { position: absolute; left: 50%; top: -24px; width: 68px; height: 68px; margin-left: -34px; color: var(--on-accent); transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+.shutter-face > * { position: absolute; inset: 0; margin: auto; border-radius: 50%; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .2s, border-radius .3s; }
+.shutter-disc { background: var(--accent); }
+.shutter-ring { border: 4px solid var(--ink); opacity: 0; transform: scale(.7); }
+.shutter-spin { opacity: 0; background: conic-gradient(transparent 25%, var(--accent)); mask: radial-gradient(closest-side, #0000 calc(100% - 4.5px), #000 calc(100% - 4px)); }
+.shutter-scan, .shutter-again { border-radius: 0; }
+.shutter-again { opacity: 0; transform: rotate(120deg) scale(.4); }
+.shutter:active .shutter-face { transform: scale(.9); transition-duration: .1s; }
+.shutter:not([data-mode='open']) .shutter-disc { transform: scale(.79); }
+.shutter:not([data-mode='open']) .shutter-scan { opacity: 0; transform: rotate(90deg) scale(.4); }
+.shutter:is([data-mode='aim'], [data-mode='again']) .shutter-ring { opacity: 1; transform: none; }
+.shutter[data-mode='aim'] :is(.shutter-ring, .shutter-disc, .shutter-scan) { transition-delay: .28s; } /* once the ball has landed in it */
+.shutter[data-mode='busy'] .shutter-disc { transform: scale(.4); border-radius: 26%; }
+.shutter[data-mode='busy'] .shutter-spin { opacity: 1; animation: turn .9s linear infinite; }
+.shutter[data-mode='again'] .shutter-again { opacity: 1; transform: none; }
+@keyframes turn { to { rotate: 1turn; } }
+.shutter-word { animation: word .25s ease-out; }
+@keyframes word { from { opacity: 0; transform: translateY(6px); } }
+.nav-icon { transition: opacity .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+@media (width < 64rem) { [aria-current='page'] > .nav-icon { opacity: 0; transform: translateY(-16px) scale(.8); transition: opacity .12s .22s, transform .2s .2s; } }
 
 /* the theme spreads from where it was tapped */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

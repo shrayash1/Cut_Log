@@ -37,7 +37,7 @@ export const until = async (f, what) => { for (let i = 0; i < 50; i++) { if (awa
 const files = readdirSync(new URL('.', import.meta.url)).filter(f => f.endsWith('.e2e.mjs') && (!process.argv[2] || f.includes(process.argv[2])))
 const tests = (await Promise.all(files.map(async f => Object.entries((await import(`./${f}`)).default({ phone, rowsIn, finger, mid, eq, until, entry, day, browser: b, url: URL_ }))))).flat()
 const queue = [...tests]
-await Promise.all(Array.from({ length: 4 }, async () => { for (let t; (t = queue.shift());) { try { await t[1](); results.push([true, t[0]]) } catch (e) { results.push([false, t[0], e.message.split('\n').slice(0, 4).join(' ')]) } } }))
+await Promise.all(Array.from({ length: 4 }, async () => { for (let t; (t = queue.shift());) { try { let off; await Promise.race([t[1](), new Promise((_, no) => { off = setTimeout(no, 40000, new Error('took longer than 40 s')) })]).finally(() => clearTimeout(off)); results.push([true, t[0]]) } catch (e) { results.push([false, t[0], e.message.split('\n').slice(0, 4).join(' ')]) } } }))
 await b.close(); stop()
 for (const [ok, name, why] of results) console.log(ok ? 'ok  ' : 'FAIL', name, why ? `\n     ${why}` : '')
 const bad = results.filter(r => !r[0]).length; console.log(`${results.length - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0)

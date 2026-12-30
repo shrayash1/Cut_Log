@@ -1,6 +1,6 @@
 import { addDays, lastDays } from './dates'
 import { sumEntries } from './nutrition'
-import type { DayInfo, Entry, Targets, Weight } from './types'
+import { type DayInfo, type Entry, type Meal, MEALS, type Targets, type Weight } from './types'
 
 export interface WeekReport {
   days: { date: string; kcal: number; protein: number; logged: boolean }[]
@@ -11,6 +11,8 @@ export interface WeekReport {
   prevKcal: number | null
   proteinDays: number
   weightChange: number | null
+  /** where an average day's calories come from, biggest first; meals never logged are left out */
+  meals: { meal: Meal; kcal: number; part: number }[]
 }
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 
@@ -28,11 +30,15 @@ export function weekReport(entries: Entry[], weights: Weight[], targets: Targets
   const days = lastDays(end, 7).map(row), any = days.filter(d => d.logged), past = any.filter(d => d.date < end), logged = past.length ? past : any
   const prev = lastDays(addDays(end, -7), 7).map(row).filter(d => d.logged)
   const ws = weights.filter(w => w.date > addDays(end, -7) && w.date <= end).sort((a, b) => a.date.localeCompare(b.date))
+  const counted = new Set(logged.map(d => d.date)), sum = Object.fromEntries(MEALS.map(m => [m, 0])) as Record<Meal, number>
+  for (const e of entries) if (counted.has(e.date)) sum[e.meal] += sumEntries([e]).kcal
+  const total = MEALS.reduce((n, m) => n + sum[m], 0)
   return {
     days, loggedDays: logged.length,
     avgKcal: avg(logged.map(d => d.kcal)), avgProtein: avg(logged.map(d => d.protein)), prevKcal: avg(prev.map(d => d.kcal)),
     proteinDays: logged.filter(d => d.protein >= targets.protein).length,
     weightChange: ws.length > 1 ? ws.at(-1)!.kg - ws[0]!.kg : null,
+    meals: MEALS.filter(m => sum[m] > 0).map(meal => ({ meal, kcal: sum[meal] / counted.size, part: sum[meal] / total })).sort((a, b) => b.kcal - a.kcal),
   }
 }
 export interface HistoryDay { date: string; logged: boolean; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null; kg: number | null; steps: number | null; training: 'gym' | 'rest' | null; proteinHit: boolean }

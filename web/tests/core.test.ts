@@ -35,6 +35,11 @@ describe('reports', () => {
     const r = weekReport([meal('2026-03-10', 2000, 120), meal('2026-03-11', 1000, 50), meal('2026-03-12', 300)], [], t, '2026-03-12')
     expect(r).toMatchObject({ avgKcal: 1500, loggedDays: 2, proteinDays: 1 })
   })
+  test('splits an average day into meals that add up to the average, today left out', () => {
+    const at = (date: string, m: Entry['meal'], kcal: number): Entry => ({ ...meal(date, kcal), meal: m })
+    const r = weekReport([at('2026-03-10', 'lunch', 600), at('2026-03-10', 'dinner', 900), at('2026-03-11', 'dinner', 700), at('2026-03-12', 'snack', 400), at('2026-03-01', 'lunch', 5000)], [], t, '2026-03-12')
+    expect(r.meals).toEqual([{ meal: 'dinner', kcal: 800, part: 800 / 1100 }, { meal: 'lunch', kcal: 300, part: 300 / 1100 }]); expect(r.avgKcal).toBe(1100)
+  })
   test('counts today when it is the only day', () => expect(weekReport([meal('2026-03-12', 300)], [], t, '2026-03-12').avgKcal).toBe(300))
   test('the trend ignores weigh-ins older than a week', () => expect(weightTrend([{ date: '2026-01-01', kg: 90 }, { date: '2026-03-01', kg: 80 }]).at(-1)!.trend).toBe(80))
   test('a streak survives until the end of today', () => { expect(streak(new Set(['2026-03-10', '2026-03-11']), '2026-03-12')).toBe(2); expect(streak(new Set(['2026-03-10']), '2026-03-12')).toBe(0) })

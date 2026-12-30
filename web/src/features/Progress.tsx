@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { emptyProfile, goalProgress } from '../core/goals'
 import { addDays, isoDate, parseDate } from '../core/dates'
 import { weekReport, weightTrend } from '../core/report'
@@ -7,6 +7,7 @@ import { put } from '../data/db'
 import { useDays, useEntries, useProfile, useWeights } from '../data/hooks'
 import Body from './Body'
 import { History } from './History'
+import { MEAL_NAME } from '../ui/Plate'
 import { Button, cx, fmt, Notice, Segments, Title, toast } from '../ui/kit'
 
 const tick = { fill: 'var(--soft)', fontSize: 13 }, short = (d: string) => parseDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -27,6 +28,7 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
     await put('weight', on, { date: on, kg: Math.round(n * 100) / 100 }); setW(''); toast(`${kg(n)} saved`)
   }
   const diff = r.avgKcal == null ? 0 : Math.round(r.avgKcal - t.kcal)
+  const change = r.avgKcal == null || !r.prevKcal ? null : Math.round((r.avgKcal / r.prevKcal - 1) * 100)
   const finding = r.avgKcal == null ? 'Log a few days to see your week here.' : Math.abs(diff) <= t.kcal * 0.05 ? 'You averaged right on your calorie target.' : `You averaged ${fmt(Math.abs(diff))} kcal ${diff < 0 ? 'under' : 'over'} your target.`
   return (
     <div>
@@ -49,16 +51,19 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
           {trend.length > 1 && <>
             <div className="mt-6"><Segments label="Time shown" value={range} onChange={setRange} options={[['30', '30 days'], ['90', '90 days'], ['all', 'All']]} /></div>
             <div className="mt-4 h-60" role="img" aria-label={`Weight chart from ${kg(trend[0]!.kg)} to ${kg(trend.at(-1)!.kg)}`}>
-              <ResponsiveContainer><LineChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
+              <ResponsiveContainer><ComposedChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
+                <defs><linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--kcal)" stopOpacity={.34} /><stop offset="1" stopColor="var(--kcal)" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid stroke="var(--line)" vertical={false} /><XAxis dataKey="date" tickFormatter={short} tick={tick} tickLine={false} axisLine={false} minTickGap={44} /><YAxis domain={[lo, hi]} allowDecimals={false} tick={tick} tickLine={false} axisLine={false} width={50} />
                 <Tooltip {...tip} labelFormatter={d => short(String(d))} formatter={(v, n) => [kg(Number(v)), n === 'kg' ? 'Weighed' : 'Trend']} cursor={{ stroke: 'var(--line)' }} />
                 {p.goalKg && p.goalKg >= lo && p.goalKg <= hi && <ReferenceLine y={p.goalKg} stroke="var(--ink)" strokeDasharray="5 5" label={{ value: 'Goal', fill: 'var(--ink)', fontSize: 13, position: 'insideBottomRight' }} />}
-                <Line dataKey="kg" stroke="var(--accent)" strokeWidth={0} dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0, opacity: .55 }} isAnimationActive={false} /><Line dataKey="trend" type="monotone" stroke="var(--dinner)" strokeWidth={3.5} dot={false} strokeLinecap="round" isAnimationActive={false} />
-              </LineChart></ResponsiveContainer>
+                <Area dataKey="trend" type="monotone" stroke="none" fill="url(#under)" baseValue={lo} tooltipType="none" activeDot={false} isAnimationActive={false} />
+                <Line dataKey="kg" stroke="var(--accent)" strokeWidth={0} dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0, opacity: .55 }} isAnimationActive={false} /><Line dataKey="trend" type="monotone" stroke="var(--kcal)" strokeWidth={3.5} dot={false} strokeLinecap="round" isAnimationActive={false} />
+              </ComposedChart></ResponsiveContainer>
             </div><p className="mt-1 text-sm text-soft">Dots are weigh-ins. The line smooths them out, so a salty dinner doesn't look like fat.</p></>}
         </section>
         <section aria-labelledby="wk" className="border-t border-line pt-6 lg:border-0 lg:pt-0">
           <h2 id="wk" className="font-sans text-base font-medium text-soft">Last 7 days</h2><p className="mt-1 max-w-sm font-display tight text-3xl leading-tight font-bold text-balance">{finding}</p>
+          {change != null && <p className="mt-3 inline-block rounded-full bg-kcal/18 px-3 py-1 text-sm font-semibold text-good">{change === 0 ? 'Same as the week before' : `${Math.abs(change)}% ${change < 0 ? 'less' : 'more'} than the week before`}</p>}
           <div className="mt-5 h-52" role="img" aria-label={r.days.map(d => `${short(d.date)} ${d.logged ? fmt(d.kcal) : 'nothing logged'}`).join(', ')}>
             <ResponsiveContainer><BarChart data={r.days} margin={{ top: 18, right: 0, bottom: 0, left: 0 }}>
               <XAxis dataKey="date" tickFormatter={d => parseDate(d).toLocaleDateString(undefined, { weekday: 'short' })} tick={tick} tickLine={false} axisLine={false} interval={0} /><YAxis hide domain={[0, (m: number) => Math.max(m, t.kcal) * 1.1]} />
@@ -68,8 +73,12 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
             </BarChart></ResponsiveContainer>
           </div>
           <p className="mt-1 text-sm text-soft">The dashed line is your {fmt(t.kcal)} kcal target.</p>
+          {r.meals.length > 1 && <><h3 className="mt-7 text-lg">Calories by meal</h3>
+            <ul className="mt-2">{r.meals.map(m => (
+              <li key={m.meal} className="grid grid-cols-[5.2rem_1fr_3.4rem] items-center gap-3 py-2"><span>{MEAL_NAME[m.meal]}</span><span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-plate"><i className="block h-full rounded-full" style={{ width: `${m.part * 100}%`, background: `var(--${m.meal})` }} /></span><span className="num text-right text-lg" aria-label={`${fmt(m.kcal)} kilocalories, ${Math.round(m.part * 100)} percent`}>{fmt(m.kcal)}</span></li>))}</ul>
+            <p className="mt-1 text-sm text-soft">On an average day you logged.</p></>}
           <dl className="mt-4 divide-y divide-line">
-            {([['Average calories', r.avgKcal == null ? 'None yet' : `${fmt(r.avgKcal)} kcal`, r.avgKcal != null && r.prevKcal != null ? `${fmt(Math.abs(r.avgKcal - r.prevKcal))} ${r.avgKcal < r.prevKcal ? 'less' : 'more'} than the week before` : ''], ['Average protein', r.avgProtein == null ? 'None yet' : `${fmt(r.avgProtein)} g`, `target ${t.protein} g`],
+            {([['Average calories', r.avgKcal == null ? 'None yet' : `${fmt(r.avgKcal)} kcal`, ''], ['Average protein', r.avgProtein == null ? 'None yet' : `${fmt(r.avgProtein)} g`, `target ${t.protein} g`],
               ['Protein target met', `${r.proteinDays} of ${r.loggedDays} days`, ''], ['Weight this week', r.weightChange == null ? 'Needs two weigh-ins' : signed(r.weightChange), ''], ['Gym days', String(gym), '']] as const).map(([k, v, sub]) => (
               <div key={k} className="flex items-baseline justify-between gap-4 py-3"><dt>{k}{sub && <span className="block text-sm text-soft">{sub}</span>}</dt><dd className={cx('text-right text-lg', /\d/.test(v) ? 'num' : 'text-soft')}>{v}</dd></div>))}
           </dl>
