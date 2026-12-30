@@ -22,7 +22,7 @@ export default ({ phone, eq, until, entry, day }) => {
       await nav(p).getByRole('link', { name: 'Coach' }).click(); await until(async () => centred(await liquid(p), to), 'gathers on Coach'); eq(p.errors, [], 'errors')
     },
     async 'the centre button opens Scan, then becomes the shutter'() {
-      const p = await phone([]); await nav(p).getByRole('button', { name: 'Scan' }).click(); await p.getByRole('heading', { name: 'Scan your plate' }).waitFor()
+      const p = await phone([], { init: () => localStorage.setItem('cutlog.ai', '{"provider":"gemini","key":"test"}') }); await nav(p).getByRole('button', { name: 'Scan' }).click(); await p.getByRole('heading', { name: 'Scan your plate' }).waitFor()
       const shutter = nav(p).getByRole('button', { name: 'Take photo' }); await shutter.waitFor(); eq(await p.getByRole('button', { name: 'Take photo' }).count(), 1, 'one shutter on a phone')
       const [chooser] = await Promise.all([p.waitForEvent('filechooser'), shutter.click()]); if (!chooser) throw new Error('camera did not open')
       await nav(p).getByRole('link', { name: 'Today' }).click(); await nav(p).getByRole('button', { name: 'Scan' }).waitFor(); eq(p.errors, [], 'errors')

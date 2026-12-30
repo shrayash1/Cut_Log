@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { initPlatform, platform } from './platform'
+import { loadAi } from './services/ai'
 import { startAccount } from './services/account'
 import { startReminders } from './services/reminders'
 import { importOldPhoneData } from './services/upgrade'
@@ -20,6 +21,7 @@ class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
 
 await initPlatform()
 startTheme()
+await loadAi()
 if (import.meta.env.MODE === 'demo') await (await import('./demo')).startDemo()
 await importOldPhoneData().catch(e => console.error('old diary not imported', e))
 void startAccount()

@@ -3,7 +3,6 @@ import type { Entry, Food, Item, Meal, Nutrients, Profile, Row } from './core/ty
 import { addDays, isoDate, parseDate } from './core/dates'
 import { importRows } from './data/db'
 import { setBackend } from './services/backend'
-import { matchScore } from '../supabase/functions/_shared/foods.ts'
 
 const F: Record<string, [string, number, number, number, number, number, number]> = {
   oats: ['Oatmeal, cooked with milk', 85, 4, 12, 2.4, 1.6, 100], egg: ['Egg, whole, boiled', 155, 12.6, 1.1, 10.6, 0, 50], banana: ['Banana', 89, 1.1, 22.8, 0.3, 2.6, 118],
@@ -57,17 +56,15 @@ export async function startDemo() {
   await importRows(rows.filter(soon))
   setTimeout(() => void importRows(rows.filter(r => !soon(r))), 1200)
   const seen = (name: string, search: string, grams: number, lo: number, hi: number, confidence: number, uncertain = false) => ({ name, search, grams, gramsMin: lo, gramsMax: hi, method: 'boiled' as const, confidence, uncertain })
-  const find = (q: string) => Object.values(foods).map(f => ({ f, s: matchScore(q, f.name) })).filter(x => x.s > 0.2).sort((a, b) => b.s - a.s).map(x => x.f)
   setBackend({
     wake() {},
     async scan(_i, _n, _p, onFound) {
       const r = { remaining: 4, result: { dish: 'Dal bhat with chicken curry', question: 'How much oil went into the curry?', items: [seen('White rice', 'rice, white, cooked', 190, 150, 240, 0.93), seen('Yellow dal', 'dal, lentil, cooked', 180, 140, 220, 0.88), seen('Chicken curry', 'chicken curry', 200, 160, 260, 0.84), seen('Sauteed greens', 'greens, mustard, sauteed', 90, 60, 120, 0.71), seen('Cucumber', 'cucumber, raw', 50, 35, 70, 0.95), seen('Cooking oil', 'oil, mustard', 12, 5, 20, 0.45, true)] } }
-      await wait(600); for (let i = 1; i <= r.result.items.length; i++) { onFound?.(r.result.items.slice(0, i).map(x => x.name)); await wait(180) }
+      await wait(600); for (let i = 1; i <= r.result.items.length; i++) { onFound?.(r.result.items.slice(0, i)); await wait(220) }
       return r
     },
     async body() { await wait(1400); return { remaining: 2, result: { low: 23, high: 31 } } },
-    async matchFoods(names) { await wait(700); return names.map(n => find(n)[0] ?? null) },
-    async searchFoods(q) { await wait(350); return find(q) },
+    async searchFoods() { return [] },
     async coach(m, _c, onText) {
       const q = m.at(-1)!.text.toLowerCase(), r = { remaining: 9, result: { text: /week/.test(q) ? 'This is an example reply. Your week was steady: calories stayed close to target and your weight trend is still going down.\n\nProtein is the one to watch. Lunch is usually the lowest meal, so start there.' : 'This is an example reply. Grilled chicken with a cup of rice and cucumber fits what you have left, and covers most of the protein.\n\nIf you want something lighter, try Greek yogurt with an apple and a few almonds.' } }
       await wait(500); for (let i = 1; i * 6 < r.result.text.length; i++) { onText?.(r.result.text.slice(0, i * 6)); await wait(24) }

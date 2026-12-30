@@ -7,29 +7,33 @@ import { uid } from '../data/db'
 import { useProfile } from '../data/hooks'
 import { platform, PhotoError, type PhotoSource } from '../platform'
 import { signIn, useAccount } from '../services/account'
-import { type ApiError, auth, backend, explain } from '../services/backend'
+import { ai, useAi } from '../services/ai'
+import { type ApiError, auth, explain } from '../services/backend'
+import { foodTable } from '../services/foodTable'
 import { thumbnail } from '../services/photo'
-import { type Draft, type DraftItem, scanPhoto, toItems } from '../services/scan'
+import { type Draft, type DraftItem, scanPhoto, type Seen, toItems } from '../services/scan'
 import { Button, cx, fmt, Grams, IconButton, Notice, Sheet, Title } from '../ui/kit'
 import { MiniPlate } from '../ui/Plate'
 import { setShutter } from '../ui/shutter'
 import { AllergenWarning, DEMO, FoodSearch, kcalOf, Macros, sourceName } from './food'
 import { log, MealPicker } from './entry'
+import { AiSheet, ConnectAi } from './AiSheet'
 
-type Phase = { at: 'aim' } | { at: 'working'; found: string[] } | { at: 'review'; draft: Draft } | { at: 'failed'; text: string; limit?: boolean }
+type Phase = { at: 'aim' } | { at: 'working'; found: Seen[] } | { at: 'review'; draft: Draft } | { at: 'failed'; text: string; limit?: boolean }
 const Corners = () => <>{['top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-3xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-3xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-3xl'].map(c => <i key={c} aria-hidden className={cx('absolute size-11 border-white', c)} />)}</>
 
-/** Live view in browsers. Phones use the system camera, which focuses and exposes better than a web view can. */
+/** The camera is already open on this screen, so one tap takes the photo. If it can't open, the shutter uses the phone's camera app. */
 function useLiveCamera(active: boolean) {
-  const video = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false), [want, setWant] = useState(false)
-  const can = platform.kind === 'web' && !DEMO && !!navigator.mediaDevices?.getUserMedia
-  useEffect(() => { if (can) navigator.permissions?.query({ name: 'camera' as PermissionName }).then(p => { if (p.state === 'granted') setWant(true) }).catch(() => {}) }, [can])
+  const video = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false), [want, setWant] = useState(true)
+  const can = !DEMO && !!navigator.mediaDevices?.getUserMedia
   useEffect(() => {
     if (!can || !want || !active) return
     let stream: MediaStream | undefined, gone = false
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } } }).then(s => {
       if (gone) { s.getTracks().forEach(t => t.stop()); return }
-      stream = s; if (video.current) { video.current.srcObject = s; void video.current.play().catch(() => {}); setOn(true) }
+      stream = s
+      // ready only once there is a picture to take
+      const v = video.current; if (v) { v.onloadeddata = () => setOn(true); v.srcObject = s; void v.play().catch(() => {}) }
     }).catch(() => setWant(false))
     return () => { gone = true; stream?.getTracks().forEach(t => t.stop()); setOn(false) }
   }, [can, want, active])
@@ -38,8 +42,11 @@ function useLiveCamera(active: boolean) {
 }
 export default function Scan({ date, done }: { date: string; done: () => void }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null), [phase, setPhase] = useState<Phase>({ at: 'aim' }), run = useRef(0)
-  const cam = useLiveCamera(phase.at === 'aim' && !photo)
-  useEffect(() => backend?.wake(false), [])
+  const aiNow = useAi(), [connect, setConnect] = useState(false)
+  // no permission prompt for a camera that has nothing to read its photos yet
+  const cam = useLiveCamera(phase.at === 'aim' && !photo && !!aiNow)
+  // the food table and the server are made ready while the person is still aiming
+  useEffect(() => { ai()?.wake(false); void foodTable().catch(() => {}) }, [])
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url) }, [photo])
   function reset() { run.current++; setPhoto(null); setPhase({ at: 'aim' }) }
   async function look(blob: Blob, note = '', previous?: Draft) {
@@ -53,10 +60,10 @@ export default function Scan({ date, done }: { date: string; done: () => void })
   }
   function use(blob: Blob | null) { if (!blob) return; setPhoto({ blob, url: URL.createObjectURL(blob) }); void look(blob) }
   async function pick(from: PhotoSource) {
-    backend?.wake(true)
+    ai()?.wake(true)
     try { use(await platform.pickPhoto(from)) } catch (e) { setPhase({ at: 'failed', text: e instanceof PhotoError && e.code === 'denied' ? 'Camera access is off. Turn it on in your phone settings under Apps, Cut Log, Permissions, or choose a photo instead.' : "The photo couldn't be opened. Try again." }) }
   }
-  const shoot = () => void (cam.on ? cam.grab().then(use) : DEMO ? import('../demo').then(m => m.samplePhoto()).then(use) : pick('camera'))
+  const shoot = () => !aiNow ? setConnect(true) : void (cam.on ? cam.grab().then(use) : DEMO ? import('../demo').then(m => m.samplePhoto()).then(use) : pick('camera'))
   // on phones the shutter is the centre button of the bar
   const mode = phase.at === 'working' ? 'busy' : photo ? 'again' : 'aim', since = useRef(0), press = useRef(shoot)
   press.current = () => { if (mode === 'aim') return shoot(); if (mode === 'again' || performance.now() - since.current > 600) reset() } // a double tap on the shutter must not cancel
@@ -73,7 +80,7 @@ export default function Scan({ date, done }: { date: string; done: () => void })
           <div className="absolute inset-0 grid place-content-center gap-1 px-14 text-center"><p className="font-display tight text-2xl font-bold text-balance">Whole plate, from above</p><p className="text-white/80">A fork or spoon in the frame helps judge the size.</p>
             {cam.can && <button type="button" onClick={cam.start} className="mx-auto mt-4 min-h-11 rounded-full bg-white/15 px-5 font-semibold">Turn on camera</button>}</div>
         )}
-        {working && <div aria-live="polite" className="absolute inset-x-6 bottom-9 flex flex-wrap justify-center gap-1.5">{phase.found.length ? phase.found.map((f, i) => <span key={i} className="found rounded-full bg-black/70 px-3.5 py-1.5 font-semibold">{f}</span>) : <p className="text-lg font-semibold [text-shadow:0_1px_8px_#000]">Finding the foods</p>}</div>}
+        {working && <Found found={phase.found} />}
       </div>
       <div className="mt-5 min-h-24">
         {phase.at === 'failed' && <div className="mb-4"><Notice tone="bad">{phase.text}</Notice>{phase.limit && guest && <div className="mt-3 grid gap-2"><p className="text-[15px] text-soft">Signed-in accounts get more scans each day.</p>{auth!.providers.includes('google') && <Button kind="main" onClick={() => void signIn('google')}>Continue with Google</Button>}</div>}</div>}
@@ -84,9 +91,21 @@ export default function Scan({ date, done }: { date: string; done: () => void })
           </div>
         )}
         {DEMO && phase.at === 'aim' && <p className="mt-6 text-center text-[15px] text-soft">This preview scans a sample plate. Your own photos work once the AI server is set up.</p>}
-        {!backend && phase.at === 'aim' && <div className="mt-5"><Notice>Photo scanning isn't connected to a server yet. You can add food by search or by hand from Today.</Notice></div>}
+        {!aiNow && phase.at === 'aim' && <div className="mt-5"><ConnectAi>To scan photos, add your own Gemini, ChatGPT or Claude key. Search and adding by hand work without one.</ConnectAi></div>}
       </div>
+      {connect && <AiSheet onClose={() => setConnect(false)} />}
       {phase.at === 'review' && photo && <Review key={run.current} draft={phase.draft} photo={photo.blob} url={photo.url} date={date} onClose={reset} onRescan={(note, d) => void look(photo.blob, note, d)} onSaved={() => { reset(); done() }} />}
+    </div>
+  )
+}
+/** Foods appear one by one while the answer is still arriving, with their calories and a running total. */
+function Found({ found }: { found: Seen[] }) {
+  const total = found.reduce((n, f) => n + (f.kcal ?? 0), 0)
+  return (
+    <div aria-live="polite" className="absolute inset-x-6 bottom-9 flex flex-col items-center gap-1.5">
+      {!found.length && <p className="text-lg font-semibold [text-shadow:0_1px_8px_#000]">Finding the foods</p>}
+      <div className="flex flex-wrap justify-center gap-1.5">{found.map((f, i) => <span key={i} className="found rounded-full bg-black/70 px-3.5 py-1.5 font-semibold">{f.name}{f.kcal != null && <span className="num ml-2 text-accent">{fmt(f.kcal)}</span>}</span>)}</div>
+      {total > 0 && <p className="rounded-full bg-black/80 px-5 py-2"><span className="num text-2xl">{fmt(total)}</span> kcal so far</p>}
     </div>
   )
 }
@@ -134,7 +153,7 @@ function Review({ draft, photo, url, date, onClose, onRescan, onSaved }: { draft
         <label htmlFor="scan-note" className="mb-1.5 block font-medium">{draft.question || 'Anything the photo doesn’t show?'}</label>
         <div className="flex gap-2"><input id="scan-note" className="field" value={note} maxLength={300} onChange={e => setNote(e.target.value)} placeholder="2 cups of rice, no butter" /><Button type="submit" disabled={!note.trim()}>Rescan</Button></div>
       </form>
-      <p className="mt-5 text-sm text-soft">Weights are estimated from the photo. {DEMO ? 'Nutrition here is example data.' : 'Nutrition comes from the food database shown under each item.'}{used.some(i => !i.food && !i.manual) && ' Items marked ? count as nothing until you choose a food.'}</p>
+      <p className="mt-5 text-sm text-soft">Weights are estimated from the photo. Nutrition comes from the food database shown under each item.{used.some(i => !i.food && !i.manual) && ' Items marked ? count as nothing until you choose a food.'}</p>
     </Sheet>
   )
 }

@@ -8,7 +8,9 @@ import type { Body as BodyRow, Profile } from '../core/types'
 import { type Doc, one, put, remove } from '../data/db'
 import { useBody, useProfile, useWeights } from '../data/hooks'
 import { platform, type PhotoSource } from '../platform'
-import { ApiError, backend, explain } from '../services/backend'
+import { useAi } from '../services/ai'
+import { ApiError, explain } from '../services/backend'
+import { ConnectAi } from './AiSheet'
 import { forAI } from '../services/photo'
 import { BodyFigure, LABELS, type Spot } from '../ui/BodyFigure'
 import { Button, Chip, cx, Field, fmt, IconButton, Notice, Segments, Sheet, toast } from '../ui/kit'
@@ -83,22 +85,22 @@ function Measure({ p, rows, now, unit, onClose }: { p: Profile; rows: Doc<'body'
 }
 const WHY: Record<string, string> = { no_person: "I can't see a person in this photo.", several_people: 'There is more than one person in this photo. Use one with only you.', unclear: 'Your shape is hard to see here. Try better light, with your whole torso in view.', clothing: 'Loose clothes hide too much. Try something fitted.', maybe_minor: 'This estimate is only for adults.', not_appropriate: "I can't use this photo. Wear sports clothes or swimwear." }
 function FromPhoto({ onClose }: { onClose: () => void }) {
-  const [state, setState] = useState<{ busy?: boolean; error?: string; got?: { low: number; high: number } }>({})
+  const [state, setState] = useState<{ busy?: boolean; error?: string; got?: { low: number; high: number } }>({}), ai = useAi()
   async function go(from: PhotoSource) {
     try {
       const b = DEMO ? new Blob() : await platform.pickPhoto(from); if (!b) return
-      setState({ busy: true }); const { result } = await backend!.body(DEMO ? '' : await forAI(b).catch(() => { throw new ApiError('bad_image') }))
+      setState({ busy: true }); const { result } = await ai!.body(DEMO ? '' : await forAI(b).catch(() => { throw new ApiError('bad_image') }))
       setState('low' in result ? { got: result } : { error: WHY[result.reason] ?? WHY.unclear })
     } catch (e) { setState({ error: explain(e) }) }
   }
   async function save() { const date = isoDate(), old: BodyRow = (await one('body', date)) ?? { date, girths: {} }; await put('body', date, { ...old, photo: state.got }); onClose(); toast('Saved with your measurements') }
   return (
-    <Sheet title="Estimate from a photo" onClose={onClose} footer={state.got ? <div className="flex gap-3"><Button onClick={() => setState({})}>Try another</Button><Button kind="main" className="flex-1" onClick={() => void save()}>Save this range</Button></div> : backend ? <div className="flex gap-3">{!DEMO && <Button disabled={state.busy} onClick={() => void go('library')}><Images size={19} />Choose</Button>}<Button kind="main" className="flex-1" disabled={state.busy} onClick={() => void go('camera')}>{state.busy ? 'Looking' : DEMO ? 'Show an example result' : 'Take a photo'}</Button></div> : undefined}>
+    <Sheet title="Estimate from a photo" onClose={onClose} footer={state.got ? <div className="flex gap-3"><Button onClick={() => setState({})}>Try another</Button><Button kind="main" className="flex-1" onClick={() => void save()}>Save this range</Button></div> : ai ? <div className="flex gap-3">{!DEMO && <Button disabled={state.busy} onClick={() => void go('library')}><Images size={19} />Choose</Button>}<Button kind="main" className="flex-1" disabled={state.busy} onClick={() => void go('camera')}>{state.busy ? 'Looking' : DEMO ? 'Show an example result' : 'Take a photo'}</Button></div> : undefined}>
       {state.got ? <><p className="font-display tight text-5xl font-bold">{fmt(state.got.low)} to {fmt(state.got.high)}%</p><p className="mt-3 text-soft">A photo can only give a rough range. Light, angle and clothes all shift it. For tracking change, use the tape.</p></> : <>
         <p>A photo gives a rough body fat range. A tape measure does better, so use this when you don't have one.</p>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] text-soft"><li>Only you in the photo, facing the camera, head to knees</li><li>Fitted sports clothes and even light</li><li>Adults only</li></ul>
         <div className="mt-5"><Notice>The photo goes to our AI provider once to get the range. Cut Log doesn't save it anywhere, not even on this phone. Crop out your face if you like.</Notice></div>
-        {!backend && <div className="mt-3"><Notice tone="bad">Photo estimates need the AI server, which isn't connected yet.</Notice></div>}</>}
+        {!ai && <div className="mt-3"><ConnectAi>Photo estimates need an AI key.</ConnectAi></div>}</>}
       {state.error && <div className="mt-4"><Notice tone="bad">{state.error}</Notice></div>}
     </Sheet>
   )

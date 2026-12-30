@@ -30,12 +30,13 @@ beforeEach(() => {
 const read = async (r: Response) => { const out: any[] = []; for await (const e of events(r.body!)) out.push(e); return out }
 
 describe('scan', () => {
-  test('names foods as they are found, looks each up at once, and answers in one call', async () => {
+  test('names foods and weights as they are found, and leaves the numbers to the app', async () => {
     parts = [`{"dish":"Dal bhat","question":"","items":[${item('White rice', 'rice, white, cooked')},`, `${item('Dal', 'dal')}]}`]
     const out = await read(await handler({ kind: 'scan', image: PHOTO, stream: true }, ctx()))
-    expect(out.slice(0, 2)).toEqual([{ found: ['White rice'] }, { found: ['White rice', 'Dal'] }])
-    expect(out.at(-1)).toMatchObject({ remaining: 7, result: { dish: 'Dal bhat' }, matches: [{ name: 'Rice, white, cooked' }, { name: 'Dal' }] })
-    expect(log.indexOf('lookup rice')).toBeLessThan(log.indexOf('ai done')); expect(log.filter(l => l === 'lookup rice')).toHaveLength(1); expect(usage[0].status).toBe('ok')
+    expect(out.slice(0, 2)).toEqual([{ found: [{ name: 'White rice', search: 'rice, white, cooked', grams: 100 }] }, { found: [{ name: 'White rice', search: 'rice, white, cooked', grams: 100 }, { name: 'Dal', search: 'dal', grams: 100 }] }])
+    // the food table is inside the app, so the server does no lookups that would hold the answer back
+    expect(out.at(-1)).toMatchObject({ remaining: 7, result: { dish: 'Dal bhat' } }); expect(out.at(-1)).not.toHaveProperty('matches')
+    expect(log.filter(l => l.startsWith('lookup'))).toEqual([]); expect(usage[0].status).toBe('ok')
   })
   test('starts with the quick model, and a correction goes to the stronger one', async () => {
     parts = ['{"dish":"","question":"","items":[]}']

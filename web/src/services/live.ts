@@ -1,6 +1,6 @@
 import { events } from '../../supabase/functions/_shared/sse.ts'
 
-export type ApiCode = 'offline' | 'daily_limit' | 'slow_down' | 'budget' | 'bad_image' | 'too_large' | 'not_configured' | 'unavailable' | 'ai_unavailable' | 'sign_in' | 'bad_request'
+export type ApiCode = 'offline' | 'daily_limit' | 'slow_down' | 'budget' | 'bad_image' | 'too_large' | 'not_configured' | 'unavailable' | 'ai_unavailable' | 'sign_in' | 'bad_request' | 'bad_key' | 'quota'
 export class ApiError extends Error { constructor(public code: ApiCode) { super(code) } }
 
 /** Reads an answer that arrives in pieces: `on` gets the progress, the return value is the finished result. */

@@ -1,5 +1,5 @@
 /** Finding a food and setting its weight. Shared by Add, Edit and Scan. */
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import type { Food, Item, Nutrients } from '../core/types'
 import { ALLERGENS, MICROS } from '../core/types'
@@ -23,12 +23,14 @@ export function Macros({ n, className }: { n: Nutrients; className?: string }) {
   )
 }
 export function FoodSearch({ onPick, initial = '' }: { onPick: (f: Food) => void; initial?: string }) {
-  const [q, setQ] = useState(initial), [state, setState] = useState<{ foods?: Food[]; busy?: boolean; error?: string; q?: string }>({})
+  const [q, setQ] = useState(initial), [state, setState] = useState<{ foods?: Food[]; busy?: boolean; error?: string; q?: string }>({}), asked = useRef(0)
   async function go(e: FormEvent) {
     e.preventDefault()
     const text = q.trim(); if (text.length < 2) return
+    const me = ++asked.current, still = () => asked.current === me
     setState({ busy: true })
-    try { setState({ foods: await searchFoods(text), q: text }) } catch (err) { setState({ error: explain(err) }) }
+    // foods on the device show at once, packaged products join them when they arrive
+    try { const foods = await searchFoods(text, early => { if (still()) setState({ foods: early, q: text, busy: true }) }); if (still()) setState({ foods, q: text }) } catch (err) { if (still()) setState({ error: explain(err) }) }
   }
   return (
     <div>
@@ -37,7 +39,7 @@ export function FoodSearch({ onPick, initial = '' }: { onPick: (f: Food) => void
         <Button kind="main" type="submit" aria-label="Search" disabled={state.busy || q.trim().length < 2} className="px-4"><Search size={20} /></Button>
       </form>
       <div className="mt-3" aria-live="polite">
-        {state.busy && <p className="pulse-soft py-6 text-center text-soft">Searching food databases</p>}
+        {state.busy && <p className={cx('pulse-soft text-center text-soft', state.foods ? 'pb-3 text-sm' : 'py-6')}>{state.foods ? 'Looking for packaged products' : 'Searching food databases'}</p>}
         {state.error && <Notice tone="bad">{state.error}</Notice>}
         {state.foods?.length === 0 && <Notice>Nothing found for “{state.q}”. Try a simpler name, like “rice cooked”, or type the numbers in yourself.</Notice>}
         {!!state.foods?.length && (

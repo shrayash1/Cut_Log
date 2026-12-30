@@ -2,27 +2,29 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import type { Food, Row } from '../core/types'
 import type { Remote } from '../data/sync'
-import type { BodyReply } from '../../supabase/functions/_shared/scan.ts'
+import type { BodyReply, Found } from '../../supabase/functions/_shared/scan.ts'
 import type { ScanResult } from '../../supabase/functions/_shared/types.ts'
 import { byBarcode, isBarcode, rank, searchOff } from '../../supabase/functions/_shared/foods.ts'
 import { platform } from '../platform'
 import { type ApiCode, ApiError, live } from './live'
+import { search } from '../core/foodMatch'
+import { foodTable } from './foodTable'
 
 export { ApiError }
 export interface ChatMessage { role: 'user' | 'assistant'; text: string }
 export interface Reply<T> { result: T; remaining: number }
 export type Provider = 'google' | 'apple'
 export interface Backend {
-  /** `onFound` gets the foods named so far. `matches` are their database records, in the same order as the items. */
-  scan(imageBase64: string, note: string, previous?: unknown, onFound?: (names: string[]) => void): Promise<Reply<ScanResult> & { matches?: (Food | null)[] }>
+  /** `onFound` gets the foods named so far, with their weights as they arrive. */
+  scan(imageBase64: string, note: string, previous?: unknown, onFound?: (found: Found[]) => void): Promise<Reply<ScanResult>>
   /** `onText` gets the answer so far, as it is written. */
   coach(messages: ChatMessage[], context: string, onText?: (soFar: string) => void): Promise<Reply<{ text: string }>>
   /** Has the server ready before it is needed. `start` also opens a guest session; without it, only someone who already has one connects. */
   wake(start: boolean): void
   /** a rough body fat range from a photo, or why the photo can't be used */
   body(imageBase64: string): Promise<Reply<BodyReply>>
+  /** packaged products and barcodes; everyday foods are in the table that ships with the app */
   searchFoods(q: string): Promise<Food[]>
-  matchFoods(names: string[]): Promise<(Food | null)[]>
 }
 export interface AuthBackend {
   providers: Provider[]
@@ -64,7 +66,6 @@ function create(url: string, key: string): Backend & { auth: AuthBackend } {
     wake: start => void (async () => { if (start || (await db.auth.getSession()).data.session) await call('ai', { kind: 'wake' }) })().catch(() => { /* the real request will say what is wrong */ }),
     body: image => call('ai', { kind: 'body', image }),
     searchFoods: async q => (await call<{ foods: Food[] }>('foods', { op: 'search', q })).foods,
-    matchFoods: async names => (names.length ? (await call<{ matches: (Food | null)[] }>('foods', { op: 'match', names })).matches : []),
     auth: {
       providers: ((import.meta.env.VITE_AUTH_PROVIDERS as string | undefined) ?? 'google').split(',').map(s => s.trim()).filter((s): s is Provider => s === 'google' || s === 'apple'),
       user: async () => (await db.auth.getSession()).data.session?.user ?? null,
@@ -102,14 +103,18 @@ export let backend: Backend | null = real
 export const auth: AuthBackend | null = real?.auth ?? null
 export const setBackend = (b: Backend) => { backend = b }
 
-/** Without a server, packaged foods still come straight from Open Food Facts, which is public. */
-export async function searchFoods(q: string): Promise<Food[]> {
-  if (backend) return backend.searchFoods(q)
-  if (!platform.network.online()) throw new ApiError('offline')
+/** Everyday foods come from the table on the device, at once and offline. Packaged products need Open Food Facts and a connection. */
+export async function searchFoods(q: string, soFar?: (foods: Food[]) => void): Promise<Food[]> {
+  const local = isBarcode(q) ? [] : search(await foodTable(), q)
+  if (local.length) soFar?.(local)
+  if (!platform.network.online()) { if (local.length) return local; throw new ApiError('offline') }
   try {
-    if (isBarcode(q)) { const f = await byBarcode(fetch, q); return f ? [f] : [] }
-    return rank(q, await searchOff((...a) => fetch(...a), q))
-  } catch { throw new ApiError('unavailable') }
+    let more: Food[]
+    if (backend) more = (await backend.searchFoods(q)).filter(f => !local.length || f.source !== 'usda')
+    else if (isBarcode(q)) { const f = await byBarcode(fetch, q); more = f ? [f] : [] }
+    else more = rank(q, await searchOff((...a) => fetch(...a), q))
+    return [...local, ...more]
+  } catch { if (local.length) return local; throw new ApiError('unavailable') }
 }
 export function explain(e: unknown): string {
   switch ((e as ApiError)?.code) {
@@ -118,7 +123,9 @@ export function explain(e: unknown): string {
     case 'slow_down': return 'Too many requests in a row. Wait a minute, then try again.'
     case 'budget': return 'AI is paused until next month. Food search and manual logging still work.'
     case 'bad_image': case 'too_large': return "That file couldn't be read as a photo. Try another one."
-    case 'not_configured': return "AI isn't set up on the server yet."
+    case 'not_configured': return 'No AI is connected yet. Add your own key under Profile.'
+    case 'bad_key': return "That AI key wasn't accepted. Check it under Profile."
+    case 'quota': return 'Your AI key has reached its limit for now. Wait a minute, or check your plan with that company.'
     case 'sign_in': return "Couldn't start a guest session. Try again in a moment."
     default: return 'The service is busy right now. Try again in a moment.'
   }

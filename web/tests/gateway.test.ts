@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { careful, costUsd, providersFrom, withFallback } from '../supabase/functions/_shared/providers.ts'
+import { careful, costUsd, providerFor, providersFrom, withFallback } from '../supabase/functions/_shared/providers.ts'
 import { events, streamed } from '../supabase/functions/_shared/sse.ts'
 import { checkImage, foundSoFar, parseBody, parseScan } from '../supabase/functions/_shared/scan.ts'
 import { fromFdc, fromOff, GOOD_MATCH, matchScore } from '../supabase/functions/_shared/foods.ts'
@@ -76,13 +76,30 @@ describe('fast replies', () => {
     const r = await withFallback(providersFrom(env({ GEMINI_API_KEY: 'k' }), f as any), req, t => t, { ...fast, onText: t => got.push(t) })
     expect(String(f.mock.calls[0]![0])).toMatch(/streamGenerateContent\?alt=sse/); expect(got).toEqual(['Eat ', 'Eat dal.']); expect(r.value).toBe('Eat dal.'); expect(r.usage[0]).toMatchObject({ tokensIn: 9, tokensOut: 4 })
   })
-  test('a provider that cannot stream still delivers its text', async () => {
-    const got: string[] = [], f = async () => json(200, { content: [{ type: 'text', text: 'ok' }], usage: {} })
-    await withFallback(providersFrom(env({ AI_PROVIDERS: 'anthropic', ANTHROPIC_API_KEY: 'k', ANTHROPIC_MODEL: 'c' }), f as any), req, t => t, { ...fast, onText: t => got.push(t) }); expect(got).toEqual(['ok'])
+  test('passes text on as ChatGPT writes it, and counts the tokens', async () => {
+    const d = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`, got: string[] = []
+    const f = vi.fn(async (_u: any, _o: any) => new Response(chunks(d({ choices: [{ delta: { role: 'assistant', content: '' } }] }), d({ choices: [{ delta: { content: 'Eat ' } }] }), d({ choices: [{ delta: { content: 'dal.' } }] }), d({ choices: [], usage: { prompt_tokens: 9, completion_tokens: 4 } }), 'data: [DONE]\n\n')))
+    const r = await withFallback(providerFor('openai', 'k', f as any), req, t => t, { ...fast, onText: t => got.push(t) })
+    expect(got).toEqual(['Eat ', 'Eat dal.']); expect(r.usage[0]).toMatchObject({ model: 'gpt-6-luna', tokensIn: 9, tokensOut: 4 })
+    expect(JSON.parse(f.mock.calls[0]![1].body)).toMatchObject({ stream: true, stream_options: { include_usage: true }, reasoning_effort: 'none' })
+  })
+  test('passes text on as Claude writes it, and leaves its thinking out', async () => {
+    const d = (o: any) => `event: ${o.type}\ndata: ${JSON.stringify(o)}\n\n`, got: string[] = []
+    const f = vi.fn(async (_u: any, _o: any) => new Response(chunks(d({ type: 'message_start', message: { usage: { input_tokens: 9 } } }), d({ type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'hm' } }), d({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Eat ' } }), d({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'dal.' } }), d({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 4 } }))))
+    const r = await withFallback(providerFor('anthropic', 'k', f as any), req, t => t, { ...fast, onText: t => got.push(t) })
+    expect(got).toEqual(['Eat ', 'Eat dal.']); expect(r.usage[0]).toMatchObject({ model: 'claude-haiku-5-5', tokensIn: 9, tokensOut: 4 })
+    expect(JSON.parse(f.mock.calls[0]![1].body)).toMatchObject({ stream: true, thinking: { type: 'disabled' } })
+    expect(f.mock.calls[0]![1].headers).not.toHaveProperty('anthropic-dangerous-direct-browser-access')
+  })
+  test('a provider that fails halfway is a failure, not half an answer', async () => {
+    const f = async () => new Response(chunks(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Ea' } })}\n\n`, `data: ${JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } })}\n\n`))
+    await expect(withFallback(providerFor('anthropic', 'k', f as any), req, t => t, { ...fast, onText: () => {} })).rejects.toThrow('Overloaded')
   })
   test('looking again after a correction uses the stronger model', () => { const ps = providersFrom(env({ GEMINI_API_KEY: 'k' }), fetch); expect(careful(ps).map(p => p.model)).toEqual(['gemini-flash-latest', 'gemini-flash-lite-latest']); expect(careful(ps.slice(0, 1))).toHaveLength(1) })
   test('finds foods in a half-written reply', () => {
-    expect(foundSoFar('{"dish":"Dal bhat","items":[{"name":"White rice","search":"rice, white, cooked","grams":180},{"name":"Da')).toEqual([{ name: 'White rice', search: 'rice, white, cooked' }])
+    expect(foundSoFar('{"dish":"Dal bhat","items":[{"name":"White rice","search":"rice, white, cooked","grams":180},{"name":"Da')).toEqual([{ name: 'White rice', search: 'rice, white, cooked', grams: 180 }])
+    // a weight is only used once all of it has arrived
+    expect(foundSoFar('{"items":[{"name":"Dal","search":"dal","grams":18')).toEqual([{ name: 'Dal', search: 'dal' }])
     expect(foundSoFar('{"dish":"D","items":[{"search":"egg, \\"boiled\\"","name":"Egg","gr')).toEqual([{ name: 'Egg', search: 'egg, "boiled"' }]); expect(foundSoFar('')).toEqual([])
   })
 })
