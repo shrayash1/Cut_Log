@@ -6,11 +6,11 @@
 :root {
   color-scheme: dark;
   --ground: #000000; --plate: #1c1c1e; --sunk: #2c2c2e; --ink: #f2f2f7; --soft: #98989f; --line: #2c2c2e;
-  --accent: #f2a93b; --accent-text: #f2a93b; --on-accent: #171006; --accent-soft: #3a2911; --kcal: #46c4af;
+  --accent: #f2a93b; --hot: #ffc766; --accent-text: #f2a93b; --on-accent: #171006; --accent-soft: #3a2911; --kcal: #46c4af;
   --protein: #f2a93b; --carbs: #909bff; --fat: #ff7d8e; --fiber: #a9cf5f; --water: #6cc6f2;
   --breakfast: #a5e8dc; --lunch: #46c4af; --dinner: #1c8d7c; --snack: #5c93b5;
   --s1: #1c4c44; --s2: #26695e; --s3: #369585; --s4: #46c4af; /* one hue, low to high */
-  --tone: var(--plate); --bad: #ff7a6b; --good: #46c4af; --go: #f2f2f7; --on-go: #000000; --undo: #96560a; --bar: 18 18 20; --shade: 0 0 0; --rim: 255 255 255 / .16; --glass: 255 255 255; --shine: .6;
+  --tone: var(--plate); --bad: #ff7a6b; --good: #46c4af; --go: #f2f2f7; --on-go: #000000; --undo: #96560a; --bar: 18 18 20; --shade: 0 0 0; --rim: 255 255 255 / .16;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -19,7 +19,7 @@
   --protein: #d6850f; --carbs: #4f59d8; --fat: #cf4460; --fiber: #64890f; --water: #1f7fb0;
   --s1: #6bb3a8; --s2: #3a9789; --s3: #0f7665; --s4: #08493f;
   --breakfast: #86d3c5; --lunch: #0f8c79; --dinner: #0a5a4f; --snack: #44809e;
-  --bad: #b3261e; --good: #0f7c6c; --go: #141a22; --on-go: #ffffff; --undo: #f2a93b; --bar: 255 255 255; --shade: 20 26 34; --rim: 20 26 34 / .13; --glass: 90 110 130; --shine: .95;
+  --bad: #b3261e; --good: #0f7c6c; --go: #141a22; --on-go: #ffffff; --undo: #f2a93b; --bar: 255 255 255; --shade: 20 26 34; --rim: 20 26 34 / .13;
 }
 @theme inline {
   --color-tone: var(--tone); --color-ground: var(--ground); --color-plate: var(--plate); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
@@ -69,6 +69,7 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .55); transition: opacity .25s;
 .hist { border-collapse: collapse; font-size: 14.5px; font-stretch: 82%; font-variant-numeric: tabular-nums; }
 .hist th { text-align: left; font-weight: 500; }
 .hist thead th { color: var(--soft); padding-bottom: 6px; }
+@media (width < 22rem) { .hist { font-size: 12.5px; letter-spacing: -.02em; } .hist :is(td, th:not(:first-child)) { padding-left: 3px !important; } }
 .hist abbr { text-decoration: none; }
 .hist td, .hist thead th:not(:first-child) { text-align: right; padding-left: 5px; }
 .hist tbody tr { border-top: 1px solid var(--line); height: 44px; }
@@ -109,34 +110,24 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .55); transition: opacity .25s;
 .dial > div:first-child { position: absolute; top: 10px; left: 50%; width: 600px; height: 600px; margin-left: -300px; transition: transform .8s cubic-bezier(.3, 1.25, .4, 1); }
 .dial text { font: 600 14px Archivo, sans-serif; font-stretch: 85%; fill: var(--soft); text-anchor: middle; }
 
-/* tab bar: the skin is one flat shape (bar and swells together), so where they overlap nothing shows */
+/* tab bar: the skin is one flat shape (bar and swell together), so where they overlap nothing shows */
 .nav-skin { position: absolute; inset: 0; background: rgb(var(--bar)); opacity: .93; filter: drop-shadow(0 -1px 0 rgb(var(--rim))); }
-.nav-skin > div { height: 0; }
-.hump { justify-self: center; align-self: end; grid-row: 1; fill: rgb(var(--bar)); max-width: none; margin-bottom: -.5px; transform: scaleY(0); transform-origin: 50% 100%; transition: transform .3s cubic-bezier(.4, -.5, .6, 1); }
-.hump[data-on] { transform: none; transition: transform .55s cubic-bezier(.3, 1.7, .5, 1) .32s; transition-timing-function: linear(0, .3 7%, .95 18%, 1.3 28%, 1.34 34%, 1.08 48%, .93 60%, .95 68%, 1.02 84%, 1); }
-.ball { position: relative; width: 100%; height: 100%; border-radius: 50%; color: var(--accent-text); transform-origin: 50% 90%; backdrop-filter: blur(5px) saturate(1.5); background: radial-gradient(circle at 33% 20%, rgb(255 255 255 / var(--shine)), transparent 34%), linear-gradient(155deg, rgb(var(--glass) / .3), rgb(var(--glass) / .08) 60%, rgb(var(--glass) / .2)); box-shadow: inset 0 0 0 1px rgb(var(--glass) / .26), inset 0 -7px 12px rgb(var(--glass) / .1), 0 5px 14px rgb(var(--shade) / .34); }
-.ball svg { position: absolute; inset: 0; margin: auto; opacity: 0; transform: scale(.5); transition: opacity .12s, transform .12s; }
-.ball svg[data-on] { opacity: 1; transform: none; transition: opacity .16s .2s, transform .3s cubic-bezier(.3, 1.6, .5, 1) .2s; }
-.shutter-face { position: absolute; left: 50%; top: -24px; width: 68px; height: 68px; margin-left: -34px; color: var(--on-accent); transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
-.shutter-face > * { position: absolute; inset: 0; margin: auto; border-radius: 50%; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .2s, border-radius .3s; }
-.shutter-disc { background: var(--accent); }
+.nav-skin svg { position: absolute; left: 50%; bottom: calc(100% - .5px); width: 124px; margin-left: -62px; fill: rgb(var(--bar)); }
+/* what lies on the liquid in the middle: the scan icon, then the shutter's ring */
+.shutter-face { position: absolute; left: 50%; top: -24px; width: 68px; height: 68px; margin-left: -34px; pointer-events: none; color: var(--on-accent); }
+.shutter-face > * { position: absolute; inset: 0; margin: auto; border-radius: 50%; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .2s; }
 .shutter-ring { border: 4px solid var(--ink); opacity: 0; transform: scale(.7); }
 .shutter-spin { opacity: 0; background: conic-gradient(transparent 25%, var(--accent)); mask: radial-gradient(closest-side, #0000 calc(100% - 4.5px), #000 calc(100% - 4px)); }
 .shutter-scan, .shutter-again { border-radius: 0; }
 .shutter-again { opacity: 0; transform: rotate(120deg) scale(.4); }
-.shutter:active .shutter-face { transform: scale(.9); transition-duration: .1s; }
-.shutter:not([data-mode='open']) .shutter-disc { transform: scale(.79); }
-.shutter:not([data-mode='open']) .shutter-scan { opacity: 0; transform: rotate(90deg) scale(.4); }
-.shutter:is([data-mode='aim'], [data-mode='again']) .shutter-ring { opacity: 1; transform: none; }
-.shutter[data-mode='aim'] :is(.shutter-ring, .shutter-disc, .shutter-scan) { transition-delay: .28s; } /* once the ball has landed in it */
-.shutter[data-mode='busy'] .shutter-disc { transform: scale(.4); border-radius: 26%; }
-.shutter[data-mode='busy'] .shutter-spin { opacity: 1; animation: turn .9s linear infinite; }
-.shutter[data-mode='again'] .shutter-again { opacity: 1; transform: none; }
+.shutter-face:not([data-mode='open']) .shutter-scan { opacity: 0; transform: rotate(90deg) scale(.4); }
+.shutter-face:is([data-mode='aim'], [data-mode='again']) .shutter-ring { opacity: 1; transform: none; }
+.shutter-face[data-mode='aim'] :is(.shutter-ring, .shutter-scan) { transition-delay: .2s; } /* once the liquid has poured in */
+.shutter-face[data-mode='busy'] .shutter-spin { opacity: 1; animation: turn .9s linear infinite; }
+.shutter-face[data-mode='again'] .shutter-again { opacity: 1; transform: none; }
 @keyframes turn { to { rotate: 1turn; } }
 .shutter-word { animation: word .25s ease-out; }
 @keyframes word { from { opacity: 0; transform: translateY(6px); } }
-.nav-icon { transition: opacity .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
-@media (width < 64rem) { [aria-current='page'] > .nav-icon { opacity: 0; transform: translateY(-16px) scale(.8); transition: opacity .12s .22s, transform .2s .2s; } }
 
 /* the theme spreads from where it was tapped */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

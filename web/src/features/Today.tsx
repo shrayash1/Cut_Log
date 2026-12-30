@@ -23,7 +23,7 @@ function WeekStrip({ date, onPick, entries, target }: { date: string; onPick: (d
       {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map(d => {
         const k = sumEntries(entries.filter(e => e.date === d)).kcal, dt = parseDate(d)
         return (
-          <button key={d} type="button" disabled={d > today} aria-pressed={d === date} aria-label={`${dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(k)} kilocalories`} onClick={() => onPick(d)} className="flex min-w-11 flex-col items-center gap-1 pb-2">
+          <button key={d} type="button" disabled={d > today} aria-pressed={d === date} aria-label={`${dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(k)} kilocalories`} onClick={() => onPick(d)} className="flex min-w-0 flex-1 flex-col items-center gap-1 pb-2">
             <span className={cx('text-sm', d === date ? 'font-semibold' : 'text-soft')}>{dt.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
             <DateDot n={dt.getDate()} part={k / target} on={d === date} dot={d === today} />
           </button>
@@ -90,7 +90,7 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
           {sum.unknown > 0 && <p className="mt-4 text-center text-sm text-soft">{sum.unknown} {sum.unknown === 1 ? 'food has' : 'foods have'} no nutrition yet, so the real total is higher.</p>}
         </section>
         {below && <div className="mt-7 lg:mt-5">
-          <div className="mb-5 grid gap-3">{near && <ScoreRow date={date} entries={day} run={run} />}<QuickPanel date={date} entries={long ?? []} /><DayTiles date={date} /></div>
+          <div className="mb-5 grid grid-cols-1 gap-3">{near && <ScoreRow date={date} entries={day} run={run} />}<QuickPanel date={date} entries={long ?? []} /><DayTiles date={date} /></div>
           {near && !day.length && before.length > 0 && <button type="button" onClick={() => void copyYesterday()} className="mb-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-full border border-dashed border-soft/50 px-5 text-left font-semibold">Copy the day before<span className="num text-lg">{fmt(sumEntries(before).kcal)} kcal</span></button>}
           <div ref={list}>{MEALS.map(m => {
             const es = day.filter(e => e.meal === m), k = sumEntries(es).kcal

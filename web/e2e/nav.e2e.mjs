@@ -1,20 +1,25 @@
 export default ({ phone, eq, until, entry, day }) => {
   const t = day(0), nav = p => p.getByRole('navigation', { name: 'Main' }), row = (collection, id, data) => ({ collection, id, data, updatedAt: 5, deleted: 0 })
-  const ball = p => p.evaluate(() => { const r = document.querySelector('[data-ball]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+  // where there is liquid, read off the bar's canvas along a line through the tab icons
+  const LIQUID = `(() => { const c = [...document.querySelectorAll('[data-liquid] canvas')].at(-1), w = c.clientWidth, t = window.__t ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true }), k = c.width / w; t.canvas.width = w; t.canvas.height = 1; t.drawImage(c, 0, 72 * k, c.width, 1, 0, 0, w, 1); const a = t.getImageData(0, 0, w, 1).data, runs = []; for (let x = 0; x < w; x++) if (a[x * 4 + 3] > 128) runs.at(-1)?.[1] === x ? runs.at(-1)[1]++ : runs.push([x, x + 1]); return runs })()`
+  const liquid = p => p.evaluate(LIQUID), film = (p, ms) => p.evaluate(`new Promise(r => { const out = [], t0 = performance.now(), f = () => { out.push(${LIQUID}); performance.now() - t0 < ${ms} ? requestAnimationFrame(f) : r(out) }; f() })`)
+  const drop = (runs, x) => runs.find(r => r[0] <= x && r[1] >= x), centred = (runs, x) => { const d = drop(runs, x); return !!d && Math.abs((d[0] + d[1]) / 2 - x) < 1.6 && Math.abs(d[1] - d[0] - 44) < 4 }
   const under = async (p, name) => { const r = await nav(p).getByRole('link', { name }).boundingBox(); return r.x + r.width / 2 }
   return {
-    async 'the ball leaps in an arc to the tab that was tapped, and lands on it'() {
-      const p = await phone([entry(t, 'lunch', 'Momo', 500)]); await p.waitForTimeout(300)
-      const from = await ball(p), to = await under(p, 'Coach'); eq(Math.round(from.x - await under(p, 'Today')), 0, 'starts on Today')
-      const path = p.evaluate(() => new Promise(r => { const out = [], t0 = performance.now(), f = () => { const b = document.querySelector('[data-ball]').getBoundingClientRect(); out.push([b.x + b.width / 2, b.y + b.height / 2]); performance.now() - t0 < 1100 ? requestAnimationFrame(f) : r(out) }; f() }))
-      await nav(p).getByRole('link', { name: 'Coach' }).click(); const seen = await path, top = Math.min(...seen.map(x => x[1]))
-      if (from.y - top < 24) throw new Error(`rose only ${Math.round(from.y - top)}px`); if (!seen.some(x => x[0] > from.x + 40 && x[0] < to - 40)) throw new Error('jumped without crossing')
-      await until(async () => { const b = await ball(p); return Math.abs(b.x - to) < 1.5 && Math.abs(b.y - from.y) < 1.5 }, 'lands on Coach'); eq(await nav(p).getByRole('link', { name: 'Coach' }).getAttribute('aria-current'), 'page', 'marked as current'); eq(p.errors, [], 'errors')
+    async 'the liquid flows through Scan to the tab that was tapped, and gathers on it'() {
+      const p = await phone([entry(t, 'lunch', 'Momo', 500)]), from = await under(p, 'Today'), to = await under(p, 'Coach'), mid = p.viewportSize().width / 2; await until(async () => centred(await liquid(p), from), 'starts on Today')
+      const seen = film(p, 1200); await nav(p).getByRole('link', { name: 'Coach' }).click(); const f = await seen
+      if (!f.some(r => r.some(d => d[0] < mid - 45 && d[1] > mid + 20))) throw new Error('did not flow into Scan'); if (!f.some(r => r.some(d => d[0] < mid - 10 && d[1] > mid + 48))) throw new Error('did not flow out of Scan')
+      await until(async () => { const r = await liquid(p); return centred(r, to) && !drop(r, from) }, 'gathers on Coach'); eq(await nav(p).getByRole('link', { name: 'Coach' }).getAttribute('aria-current'), 'page', 'marked as current'); eq(p.errors, [], 'errors')
     },
-    async 'tapping another tab in mid-air sends the ball there without a jump back'() {
-      const p = await phone([]); await nav(p).getByRole('link', { name: 'Profile' }).click(); await p.waitForTimeout(180); const mid = await ball(p); await nav(p).getByRole('link', { name: 'Progress' }).click(); await p.waitForTimeout(16)
-      const next = await ball(p); if (Math.abs(next.x - mid.x) > 110) throw new Error(`teleported ${Math.round(next.x - mid.x)}px`)
-      const to = await under(p, 'Progress'); await until(async () => Math.abs((await ball(p)).x - to) < 1.5, 'lands on Progress'); eq(p.errors, [], 'errors')
+    async 'tapping another tab on the way turns the liquid round without a jump'() {
+      const p = await phone([]), end = r => Math.max(...r.map(d => d[1])); await p.waitForTimeout(300); await nav(p).getByRole('link', { name: 'Profile' }).click(); await p.waitForTimeout(160); const seen = film(p, 700); await nav(p).getByRole('link', { name: 'Progress' }).click(); const f = await seen
+      for (let i = 1; i < f.length; i++) if (Math.abs(end(f[i]) - end(f[i - 1])) > 110) throw new Error(`jumped from ${end(f[i - 1])} to ${end(f[i])}`)
+      const to = await under(p, 'Progress'); await until(async () => centred(await liquid(p), to), 'gathers on Progress'); eq(p.errors, [], 'errors')
+    },
+    async 'the liquid moves to its own thread and looks the same there'() {
+      const p = await phone([]), to = await under(p, 'Coach'); await until(() => Promise.resolve(p.workers().length === 1), 'a worker starts'); await until(() => p.evaluate(() => { const c = document.querySelectorAll('[data-liquid] canvas'); if (c.length !== 1) return false; try { c[0].transferControlToOffscreen(); return false } catch (e) { return /more than one/i.test(e.message) } }), 'the worker draws the only canvas'); await until(async () => centred(await liquid(p), await under(p, 'Today')), 'still on Today')
+      await nav(p).getByRole('link', { name: 'Coach' }).click(); await until(async () => centred(await liquid(p), to), 'gathers on Coach'); eq(p.errors, [], 'errors')
     },
     async 'the centre button opens Scan, then becomes the shutter'() {
       const p = await phone([]); await nav(p).getByRole('button', { name: 'Scan' }).click(); await p.getByRole('heading', { name: 'Scan your plate' }).waitFor()
@@ -22,8 +27,12 @@ export default ({ phone, eq, until, entry, day }) => {
       const [chooser] = await Promise.all([p.waitForEvent('filechooser'), shutter.click()]); if (!chooser) throw new Error('camera did not open')
       await nav(p).getByRole('link', { name: 'Today' }).click(); await nav(p).getByRole('button', { name: 'Scan' }).waitFor(); eq(p.errors, [], 'errors')
     },
-    async 'with less motion on, the ball is simply there'() {
-      const p = await phone([], { reducedMotion: 'reduce' }), to = await under(p, 'Profile'); await nav(p).getByRole('link', { name: 'Profile' }).click(); await p.waitForTimeout(60); const b = await ball(p); if (Math.abs(b.x - to) > 1.5) throw new Error('still moving'); eq(p.errors, [], 'errors')
+    async 'with less motion on, the liquid is simply there'() {
+      const p = await phone([], { reducedMotion: 'reduce' }), to = await under(p, 'Profile'); await nav(p).getByRole('link', { name: 'Profile' }).click(); await p.waitForTimeout(90); if (!centred(await liquid(p), to)) throw new Error('still moving'); eq(p.errors, [], 'errors')
+    },
+    async 'no page is wider than the phone, down to 320 px'() {
+      await Promise.all([320, 360].map(async width => { const long = 'Dal bhat with chicken curry and pickle', p = await phone([entry(t, 'lunch', long, 1240), entry(day(-1), 'dinner', long, 1500), entry(day(-2), 'dinner', long, 1500), row('water', 'w', { date: t, ml: 12250, at: 600, loggedAt: 1 }), row('day', day(-1), { date: day(-1), training: 'gym', steps: 12100 }), row('weight', day(-1), { date: day(-1), kg: 102.8 })], { viewport: { width, height: 640 } })
+        for (const id of ['today', 'progress', 'scan', 'coach', 'profile']) { await p.evaluate(h => { location.hash = h }, id); await p.waitForTimeout(500); const over = await p.evaluate(w => document.documentElement.scrollWidth - w, width); if (over > 0) throw new Error(`${id} is ${over}px too wide at ${width}`) } eq(p.errors, [], 'errors') }))
     },
     async 'the month table has a Gym column with a dot on gym days, on small phones too'() {
       const p = await phone([entry(day(-1), 'lunch', 'Momo', 1500), row('day', day(-1), { date: day(-1), training: 'gym', steps: 12100 }), row('day', day(-2), { date: day(-2), training: 'rest' }), row('weight', day(-1), { date: day(-1), kg: 102.8 })], { viewport: { width: 360, height: 640 } })
