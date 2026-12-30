@@ -7,8 +7,9 @@ import { itemNutrients, scale, sumItems } from '../core/nutrition'
 import { explain, searchFoods } from '../services/backend'
 import { Button, Chip, cx, Field, fmt, Grams, Notice } from '../ui/kit'
 import { MiniPlate } from '../ui/Plate'
+import { DEMO } from '../mode'
 
-export const DEMO = import.meta.env.MODE === 'demo'
+export { DEMO }
 export function sourceName(i: Item) {
   if (!i.food) return i.manual ? 'Entered by hand' : 'No nutrition yet'
   return i.food.source === 'usda' ? 'USDA' : i.food.source === 'off' ? 'Open Food Facts' : DEMO ? 'Example value' : 'Your food'

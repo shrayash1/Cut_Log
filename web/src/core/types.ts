@@ -74,7 +74,11 @@ export interface ReminderPrefs {
 export interface HabitFix { since?: string; set: Partial<Record<Meal, { weekday: number; weekend: number }>> }
 export interface ReminderEvent { date: string; kind: ReminderKind; at: number; outcome: 'opened' | 'snoozed' | 'dismissed' | 'ignored' | 'logged' }
 export interface Weight { date: string; kg: number }
-export interface DayInfo { date: string; steps?: number; training?: 'gym' | 'rest' }
+export interface DayInfo {
+  date: string; steps?: number; training?: 'gym' | 'rest'
+  /** when the day's totals were last copied for Apple Health, and what they were */
+  healthSent?: { at: string; kcal: number }
+}
 
 /** Tape measurements in centimetres, or a rough range read from a photo. The photo itself is never kept. */
 export interface Body { date: string; girths: Girths; photo?: { low: number; high: number } }

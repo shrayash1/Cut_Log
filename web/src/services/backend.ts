@@ -1,6 +1,6 @@
 /** The server side as the app sees it. Null when no server is configured: the diary still works, AI and accounts are off. */
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
-import type { Food, Row } from '../core/types'
+import type { Food, Nutrients, Row } from '../core/types'
 import type { Remote } from '../data/sync'
 import type { BodyReply, Found } from '../../supabase/functions/_shared/scan.ts'
 import type { ScanResult } from '../../supabase/functions/_shared/types.ts'
@@ -25,6 +25,8 @@ export interface Backend {
   body(imageBase64: string): Promise<Reply<BodyReply>>
   /** packaged products and barcodes; everyday foods are in the table that ships with the app */
   searchFoods(q: string): Promise<Food[]>
+  /** the nutrition of a food described in words; only the artifact's Claude offers it */
+  estimate?(text: string): Promise<Nutrients & { name: string }>
 }
 export interface AuthBackend {
   providers: Provider[]
@@ -126,6 +128,9 @@ export function explain(e: unknown): string {
     case 'not_configured': return 'No AI is connected yet. Add your own key under Profile.'
     case 'bad_key': return "That AI key wasn't accepted. Check it under Profile."
     case 'quota': return 'Your AI key has reached its limit for now. Wait a minute, or check your plan with that company.'
+    case 'claude_off': return "Claude isn't available to this page right now. You can still add food by search or by hand."
+    case 'claude_limit': return 'Your Claude usage limit is reached for now. Try again later.'
+    case 'refused': return "Claude didn't answer that one. Try another photo or other words."
     case 'sign_in': return "Couldn't start a guest session. Try again in a moment."
     default: return 'The service is busy right now. Try again in a moment.'
   }

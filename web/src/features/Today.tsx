@@ -10,6 +10,8 @@ import { useEntries, usePast, useTargets } from '../data/hooks'
 import { Count, cx, fmt, IconButton, Sheet, Title, toast } from '../ui/kit'
 import { DateDot, DayPlate, MEAL_NAME, NutrientRow } from '../ui/Plate'
 import { DayTiles } from './Day'
+import { Health } from './Health'
+import { platform } from '../platform'
 import { AddSheet, EntrySheet, log } from './entry'
 import { NutritionTable } from './food'
 import { MealRow } from './MealRow'
@@ -106,6 +108,7 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
               </section>
             )
           })}</div>
+          {platform.kind === 'web' && <Health key={date} date={date} entries={day} />}
         </div>}
       </div>
       {all && <Sheet title={`Nutrients, ${dayLabel(date).toLowerCase()}`} onClose={() => setAll(false)}>{day.length ? <NutritionTable items={day.flatMap(e => e.items)} /> : <p className="text-soft">Nothing logged yet.</p>}</Sheet>}
