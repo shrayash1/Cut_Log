@@ -1,0 +1,35 @@
+# Project memory: Cut Log
+
+Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
+
+## Where it stands
+- The live artifact is still the old single-file page (root `index.html`).
+- The new app (`web/`) passes its tests and builds. It is not hosted yet, and no Android build has been made from it.
+- **In progress: putting the new app on the live artifact.**
+  - Done, with tests: data mapping, live database link, Claude client, Apple Health buttons.
+  - Left: artifact startup code, `artifact` build mode and page script, artifact-only wording, browser check, publish, then update `CLAUDE.md`.
+
+## How the artifact move works
+- The database keeps the old shape, so the old page can be restored from version history, and the Health sync chat and food-photo skill still work. New-app extras sit under `app` keys.
+- Nothing is written before the real diary has loaded, only changed fields are written, and photos stay on the device.
+- Checked against a private backup of the real diary: opening it writes nothing and the totals match.
+- The artifact page has no network: no live camera (use the file picker), no Gemini, no server calls.
+- Publishing: slug `592d8373-8211-4bcb-997f-5ceb699bec5f`, check the live version first, replace the files, leave capabilities alone.
+
+## AI
+- Artifact: Claude is built in, no key.
+- Web and Android: a person's own Gemini, ChatGPT or Claude key works now. Automatic Gemini needs a one-time setup by the owner (Firebase AI Logic, or the Supabase server with `GEMINI_API_KEY`). Neither is done. Signing in can't use each person's own Gemini.
+
+## Decisions
+- Tab bar: liquid blob, chosen by the owner from three animations. The centre scan button becomes the shutter.
+- Body figure and range bars: parked.
+
+## Still open
+- Sharing ("Cut_Log Circle") and fuller smart reminders; flying mascot; live accounts and Google sign-in; web hosting (ask first); web push; security review; setup docs and `.env.example`; Android preview build.
+
+## Token tools (checked 30 December 2026)
+- **Ponytail:** its rules are folded into `CLAUDE.md`. Full plugin, on your own computer: `/plugin marketplace add DietrichGebert/ponytail`, then `/plugin install ponytail@ponytail`.
+- **Graphify:** builds a code map in seconds with no AI key. At this size a lookup costs about the same as grep, so use it only for impact checks. Don't install its hooks.
+- **TokenEconomizer** (Microsoft Research, MIT): learns facts per repository across sessions and keeps them in `~/.tokeneconomizer`, so a wiped cloud container learns nothing. Worth trying on your own computer: its authors report 18 to 31% lower cost on SWE-Bench. Tested with Claude Code 2.1.300 to 2.1.329. Install steps are in its [README](https://github.com/microsoft/TokenEconomizer#quick-start).
+- **[context-mode](https://github.com/mksglu/context-mode)** (Elastic License 2.0): keeps large tool output out of the context. Read, not run: it needs Node 24.15 or newer (cloud sessions have 22), and its hooks redirect large reads and web fetches to a tool that runs code as you, so keep permission prompts on. Worth trying on your own computer if you work with big logs or pages. Its hosted Gateway is a separate paid service that your requests pass through; not set up.
+- Turn off connectors and plugins this project doesn't need: their descriptions are loaded into every session.
