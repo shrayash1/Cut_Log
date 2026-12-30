@@ -1,4 +1,5 @@
 /** Guest, signed in, and the step between. Guests' diaries stay on the phone; an account turns sync on. */
+import { refresh } from './reminders'
 import { useSyncExternalStore } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { type Conflict, planMerge } from '../core/merge'
@@ -88,8 +89,8 @@ async function onReturn(url: string) {
 }
 export const unsynced = () => db.rows.where('dirty').equals(1).count()
 /** Clears this phone, so the next person can't read the diary. Call `unsynced()` first and warn. */
-export async function signOut() { await auth?.signOut(); await wipe(); set({ status: 'guest', email: undefined, lastSync: undefined, conflicts: undefined }) }
-export async function deleteAccount() { await auth?.deleteAccount(); await wipe(); set({ status: 'guest', email: undefined, lastSync: undefined }) }
+export async function signOut() { await auth?.signOut(); await wipe(); void refresh(); set({ status: 'guest', email: undefined, lastSync: undefined, conflicts: undefined }) }
+export async function deleteAccount() { await auth?.deleteAccount(); await wipe(); void refresh(); set({ status: 'guest', email: undefined, lastSync: undefined }) }
 
 export async function startAccount() {
   if (!auth) return

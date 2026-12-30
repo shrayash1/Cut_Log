@@ -42,6 +42,15 @@ export function Segments<T extends string>({ value, options, onChange, label }: 
     </div>
   )
 }
+/** An on/off switch. The whole 44px box is the target, the track is what you see. */
+export function Switch({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} className="switch grid h-12 w-14 shrink-0 place-items-center"><span><i /></span></button>
+}
+const two = (n: number) => String(n).padStart(2, '0')
+/** The phone's own time picker, in minutes since midnight. */
+export function TimeInput({ label, value, onChange }: { label: string; value: number; onChange: (min: number) => void }) {
+  return <input type="time" aria-label={label} className="field num w-auto min-w-0 text-lg" value={`${two(Math.floor(value / 60) % 24)}:${two(Math.round(value) % 60)}`} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (h != null && m != null && !Number.isNaN(h + m)) onChange(h * 60 + m) }} />
+}
 export function Field({ label, hint, suffix, className, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; suffix?: string }) {
   const id = useId()
   return (

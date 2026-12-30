@@ -4,8 +4,11 @@ import { emptyProfile, goalProgress } from '../core/goals'
 import { addDays, isoDate, parseDate } from '../core/dates'
 import { weekReport, weightTrend } from '../core/report'
 import { put } from '../data/db'
-import { useDays, useEntries, useProfile, useWeights } from '../data/hooks'
+import { useEntries, useProfile, useWeights } from '../data/hooks'
 import Body from './Body'
+import { Calendar } from './Calendar'
+import { Training } from './Day'
+import Habits from './Habits'
 import { History } from './History'
 import { MEAL_NAME } from '../ui/Plate'
 import { Button, cx, fmt, Notice, Segments, Title, toast } from '../ui/kit'
@@ -17,8 +20,8 @@ const signed = (n: number) => (Math.abs(n) < 0.05 ? 'no change' : `${n > 0 ? 'up
 type Range = '30' | '90' | 'all'
 
 export default function Progress({ onOpen }: { onOpen: (date: string) => void }) {
-  const today = isoDate(), p = useProfile() ?? emptyProfile(), weights = useWeights(), entries = useEntries(addDays(today, -13), today), gym = (useDays(addDays(today, -6), today) ?? []).filter(d => d.training === 'gym').length
-  const [view, setView] = useState<'overview' | 'body'>('overview'), [range, setRange] = useState<Range>('90'), [w, setW] = useState(''), [on, setOn] = useState(today)
+  const today = isoDate(), p = useProfile() ?? emptyProfile(), weights = useWeights(), entries = useEntries(addDays(today, -13), today)
+  const [view, setView] = useState<'overview' | 'body' | 'habits'>('overview'), [range, setRange] = useState<Range>('90'), [w, setW] = useState(''), [on, setOn] = useState(today)
   if (!weights || !entries) return <Title>Progress</Title>
   const trend = weightTrend(weights).filter(x => range === 'all' || x.date > addDays(today, -Number(range))), last = weights.at(-1), start = p.startKg ?? weights[0]?.kg
   const part = goalProgress(start, p.goalKg, last?.kg), r = weekReport(entries, weights, p.targets, today), t = p.targets
@@ -33,9 +36,10 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
   return (
     <div>
       <Title>Progress</Title>
-      <div className="mt-3 max-w-xs"><Segments label="Show" value={view} options={[['overview', 'Overview'], ['body', 'Body']]} onChange={setView} /></div>
-      {view === 'body' ? <div className="mt-5"><Body /></div> : <>
-      <div className="mt-5 grid gap-10 lg:grid-cols-2 lg:gap-14 lg:items-start">
+      <div className="mt-3 max-w-sm"><Segments label="Show" value={view} options={[['overview', 'Overview'], ['body', 'Body'], ['habits', 'Habits']]} onChange={setView} /></div>
+      {view === 'body' ? <div className="mt-5"><Body /></div> : view === 'habits' ? <div className="mt-5"><Habits /></div> : <>
+      <div className="mt-4 max-w-xl"><Training /></div>
+      <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-14 lg:items-start">
         <section aria-labelledby="wt" >
           <h2 id="wt" className="sr-only">Weight</h2>
           {last ? <>
@@ -79,12 +83,13 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
             <p className="mt-1 text-sm text-soft">On an average day you logged.</p></>}
           <dl className="mt-4 divide-y divide-line">
             {([['Average calories', r.avgKcal == null ? 'None yet' : `${fmt(r.avgKcal)} kcal`, ''], ['Average protein', r.avgProtein == null ? 'None yet' : `${fmt(r.avgProtein)} g`, `target ${t.protein} g`],
-              ['Protein target met', `${r.proteinDays} of ${r.loggedDays} days`, ''], ['Weight this week', r.weightChange == null ? 'Needs two weigh-ins' : signed(r.weightChange), ''], ['Gym days', String(gym), '']] as const).map(([k, v, sub]) => (
+              ['Protein target met', `${r.proteinDays} of ${r.loggedDays} days`, ''], ['Weight this week', r.weightChange == null ? 'Needs two weigh-ins' : signed(r.weightChange), '']] as const).map(([k, v, sub]) => (
               <div key={k} className="flex items-baseline justify-between gap-4 py-3"><dt>{k}{sub && <span className="block text-sm text-soft">{sub}</span>}</dt><dd className={cx('text-right text-lg', /\d/.test(v) ? 'num' : 'text-soft')}>{v}</dd></div>))}
           </dl>
           {r.loggedDays > 0 && <p className="mt-2 text-sm text-soft">Averages use the {r.loggedDays === 1 ? 'one day' : `${r.loggedDays} days`} you logged. Today joins in once it's over, and empty days are skipped, not counted as zero.</p>}
         </section>
       </div>
+      <Calendar onOpen={onOpen} />
       <History onOpen={onOpen} /></>}
     </div>
   )

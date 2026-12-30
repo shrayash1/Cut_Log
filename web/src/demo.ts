@@ -36,14 +36,15 @@ export async function startDemo() {
   const profile: Profile = { goal: 'lose', sex: 'female', age: 31, heightCm: 168, activity: 'light', startKg: 78, goalKg: 68, targets: { kcal: 1850, protein: 125, carbs: 195, fat: 62, fiber: 28 }, diets: [], allergens: ['peanuts'], stepGoal: 8000, kitchen: { styles: ['nepali', 'indian'], people: 4 } }
   rows.push({ collection: 'profile', id: 'me', data: profile, updatedAt: 1, deleted: 0 })
   const add = (date: string, meal: Meal, name: string, items: Item[], h: number) => rows.push({ collection: 'entry', id: `${date}-${meal}-${name}`, data: { date, meal, name, items, loggedAt: parseDate(date).getTime() + (h * 60 + jitter(date + meal)) * 6e4, at: h * 60 + jitter(date + meal), origin: 'scan' } satisfies Entry, updatedAt: 1, deleted: 0 })
-  for (let i = 32; i >= 0; i--) {
-    const d = addDays(today, -i), v = [0, 30, -20, 45, 10, -35, 60][i % 7]!; if (i === 9 || i === 21) continue
-    add(d, 'breakfast', i % 2 ? 'Oats with banana' : 'Eggs and roti', i % 2 ? [item('oats', 260 + v), item('banana', 118)] : [item('egg', 100), item('roti', 80)], 8)
+  for (let i = 118; i >= 0; i--) {
+    // the older weeks are patchier, so the calendar has something to show
+    const d = addDays(today, -i), old = Math.floor(i / 30), wk = [0, 6].includes(parseDate(d).getDay()), luck = jitter(`${d}x`) + 20, v = [0, 30, -20, 45, 10, -35, 60][i % 7]! + old * (jitter(d) * 2); if (i === 9 || i === 21 || (old && luck < old * 5)) continue
+    add(d, 'breakfast', i % 2 ? 'Oats with banana' : 'Eggs and roti', i % 2 ? [item('oats', 260 + v), item('banana', 118)] : [item('egg', 100), item('roti', 80)], wk ? 9.75 : 8.1)
     add(d, 'lunch', i % 3 ? 'Chicken curry and rice' : 'Dal, rice and greens', i % 3 ? [item('curry', 210 + v), item('rice', 180 + v)] : [item('dal', 260), item('rice', 200 + v), item('greens', 90)], 13)
-    if (i) { add(d, 'dinner', 'Grilled chicken, rice, cucumber', [item('chicken', 170 + v), item('rice', 160 + v), item('cucumber', 80)], 19.5); add(d, 'snack', 'Yogurt and almonds', [item('yogurt', 170), item('almonds', 20)], 16.5) }
+    if (i) { if (!old || luck > 12) add(d, 'dinner', 'Grilled chicken, rice, cucumber', [item('chicken', 170 + v), item('rice', 160 + v), item('cucumber', 80)], 19.5); add(d, 'snack', 'Yogurt and almonds', [item('yogurt', 170), item('almonds', 20)], 16.5) }
     else add(d, 'snack', 'Apple', [item('apple', 180)], 16)
   }
-  for (let i = 32; i >= 0; i--) rows.push({ collection: 'day', id: addDays(today, -i), data: { date: addDays(today, -i), ...(i && { training: [1, 2, 4, 6].includes(parseDate(addDays(today, -i)).getDay()) ? 'gym' : 'rest' }), steps: i ? 5200 + ((i * 2741) % 5600) : 3140 }, updatedAt: 1, deleted: 0 })
+  for (let i = 118; i >= 0; i--) rows.push({ collection: 'day', id: addDays(today, -i), data: { date: addDays(today, -i), ...(i && { training: [1, 2, 4, 6].includes(parseDate(addDays(today, -i)).getDay()) ? 'gym' : 'rest' }), steps: i ? 5200 + ((i * 2741) % 5600) : 3140 }, updatedAt: 1, deleted: 0 })
   for (let i = 84; i >= 0; i -= 3) rows.push({ collection: 'weight', id: addDays(today, -i), data: { date: addDays(today, -i), kg: Math.round((73.6 + i * 0.052 + Math.sin(i * 1.7) * 0.45) * 10) / 10 }, updatedAt: 1, deleted: 0 })
   for (const [i, girths] of [[60, { waist: 84, neck: 33, hips: 104, chest: 96, arm: 30.5, thigh: 60 }], [32, { waist: 82, neck: 32.8, hips: 103, thigh: 59.4 }], [4, { waist: 79.5, neck: 32.5, hips: 101.5, chest: 94, shoulders: 106, arm: 29.8, forearm: 24.6, thigh: 58, calf: 37 }]] as const) rows.push({ collection: 'body', id: addDays(today, -i), data: { date: addDays(today, -i), girths }, updatedAt: 1, deleted: 0 })
   const quick = (id: string, name: string, items: Item[], usual = false) => rows.push({ collection: 'meal', id, data: { name, items, quick: true, ...(usual && { usual }) }, updatedAt: 1, deleted: 0 })

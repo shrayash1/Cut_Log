@@ -1,3 +1,5 @@
+import type { Reminder } from '../core/reminders'
+
 /** Everything the app needs from a device. Adding iOS means checking `native.ts` there; no screen or business code changes. */
 export interface KeyValue { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void>; removeItem(k: string): Promise<void> }
 export type PhotoSource = 'camera' | 'library'
@@ -19,5 +21,19 @@ export interface Platform {
   saveFile(name: string, text: string): Promise<void>
   /** Not available yet on any platform. Screens must hide the feature while these are null. */
   health: { steps(date: string): Promise<number | null> } | null
-  notifications: { schedule(id: string, at: Date, text: string): Promise<void> } | null
+  notifications: Notifications | null
+}
+export type ReminderAction = 'open' | 'log' | 'snooze' | 'skip'
+export interface Notifications {
+  /** True when the device shows reminders by itself after the app is closed. */
+  delivers: boolean
+  permission(): Promise<'granted' | 'denied' | 'ask'>
+  /** Call only right after the person switched something on. */
+  ask(): Promise<boolean>
+  /** Replaces everything planned so far. */
+  plan(list: Reminder[]): Promise<void>
+  /** Takes reminders off the screen, for example once the meal is logged. */
+  clear(keys: string[]): Promise<void>
+  /** `onShown` is only called where `delivers` is false. */
+  listen(onAction: (key: string, action: ReminderAction) => void, onShown: (key: string) => void): void
 }

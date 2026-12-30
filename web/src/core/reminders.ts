@@ -126,5 +126,17 @@ export function settle(past: Slot[], entries: Entry[], water: Water[], events: R
     return now.getTime() > s.at + WAIT * MIN ? [{ ...s, outcome: 'ignored' }] : []
   })
 }
+/** What is planned, what has appeared on screen, and what was asked for again later. Kept on this device only. */
+export interface ReminderState { pending: Slot[]; shown: Slot[]; snoozed: Slot[] }
+export const noState = (): ReminderState => ({ pending: [], shown: [], snoozed: [] })
+/** Moves the clock on. `delivers` is true where the phone shows reminders by itself; a closed browser shows nothing, so nothing counts as ignored there. */
+export function advance(s: ReminderState, now: Date, delivers: boolean): ReminderState {
+  const t = now.getTime(), from = addDays(isoDate(now), -3)
+  return {
+    pending: s.pending.filter(x => x.at > t),
+    shown: [...s.shown, ...(delivers ? s.pending.filter(x => x.at <= t) : [])].filter(x => x.date >= from),
+    snoozed: s.snoozed.filter(x => x.date >= isoDate(now)),
+  }
+}
 /** Android needs a whole number per notification; the same reminder always gets the same one. */
 export function reminderId(key: string) { let h = 2166136261; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619); return (h >>> 1) || 1 }

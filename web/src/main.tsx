@@ -4,6 +4,7 @@ import './index.css'
 import App from './App'
 import { initPlatform, platform } from './platform'
 import { startAccount } from './services/account'
+import { startReminders } from './services/reminders'
 import { importOldPhoneData } from './services/upgrade'
 import { isDark, startTheme } from './ui/theme'
 
@@ -24,3 +25,4 @@ await importOldPhoneData().catch(e => console.error('old diary not imported', e)
 void startAccount()
 createRoot(document.getElementById('root')!).render(<StrictMode><Safe><App /></Safe></StrictMode>)
 platform.ready(isDark())
+startReminders()

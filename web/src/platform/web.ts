@@ -1,4 +1,5 @@
-import { type Platform, type PhotoSource } from './types'
+import type { Reminder } from '../core/reminders'
+import { type Notifications, type Platform, type PhotoSource, type ReminderAction } from './types'
 
 function pickFile(from: PhotoSource) {
   return new Promise<Blob | null>(done => {
@@ -9,6 +10,36 @@ function pickFile(from: PhotoSource) {
     i.oncancel = () => done(null)
     i.click()
   })
+}
+/**
+ * Browsers can't hold a reminder for later on their own, so these appear while Cut Log is open in a tab or as an installed app.
+ * Anything due while the computer slept is skipped instead of arriving hours late.
+ */
+function browserNotifications(): Notifications | null {
+  if (!('Notification' in window)) return null
+  let timers: number[] = [], shown = (_key: string) => {}, act = (_key: string, _a: ReminderAction) => {}
+  const worker = async () => navigator.serviceWorker?.getRegistration().catch(() => undefined)
+  async function show(r: Reminder) {
+    if (Notification.permission !== 'granted' || Date.now() - r.at > 10 * 60e3) return
+    const o = { body: r.body, tag: r.key, icon: 'icon-192.png', data: { reminder: r.key } }, w = await worker()
+    if (w) await w.showNotification(r.title, { ...o, actions: r.kind === 'water' ? [{ action: 'log', title: 'Add a glass' }] : ['morning', 'evening', 'weekly'].includes(r.kind) ? [] : [{ action: 'log', title: 'Take a photo' }, { action: 'snooze', title: 'Later' }] } as NotificationOptions)
+    else new Notification(r.title, o).onclick = () => { window.focus(); act(r.key, 'open') }
+    shown(r.key)
+  }
+  return {
+    delivers: false,
+    permission: async () => (Notification.permission === 'default' ? 'ask' : Notification.permission),
+    ask: async () => (await Notification.requestPermission()) === 'granted',
+    async plan(list) { timers.forEach(clearTimeout); timers = list.filter(r => r.at - Date.now() < 48 * 3600e3).map(r => window.setTimeout(() => { void show(r).catch(() => {}) }, Math.max(0, r.at - Date.now()))) },
+    async clear(keys) { const w = await worker(); for (const n of (await w?.getNotifications()) ?? []) if (keys.includes(n.tag)) n.close() },
+    listen(onAction, onShown) {
+      act = onAction; shown = onShown
+      navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.reminder) onAction(e.data.reminder, e.data.action) })
+      // opened from a reminder while Cut Log was closed
+      const q = new URLSearchParams(location.search), key = q.get('reminder')
+      if (key) { history.replaceState(null, '', location.pathname + location.hash); onAction(key, (q.get('action') as ReminderAction) ?? 'open') }
+    },
+  }
 }
 export const web: Platform = {
   kind: 'web',
@@ -34,5 +65,5 @@ export const web: Platform = {
     a.href = url; a.download = name; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 10000)
   },
-  health: null, notifications: null,
+  health: null, notifications: browserNotifications(),
 }

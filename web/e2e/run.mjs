@@ -19,6 +19,7 @@ export async function phone(rows = [], opt = {}) {
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, ...opt }), p = await c.newPage()
   p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text())); p.setDefaultTimeout(6000)
   if (opt.init) await p.addInitScript(opt.init)
+  if (opt.at) await p.clock.install({ time: opt.at })
   await p.goto(URL_)
   await p.setInputFiles('input[type=file]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'cutlog', version: 2, rows: rows.some(r => r.collection === 'profile') ? rows : [profile, ...rows] })) })
   await p.getByRole('heading', { name: 'Today' }).waitFor()
