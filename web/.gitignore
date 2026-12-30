@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-demo/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+test-results/

@@ -1,0 +1,11 @@
+project_id = "cut-log"
+
+[auth]
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+additional_redirect_urls = ["http://localhost:5173/", "com.cutlog.app://auth", "com.cutlog.preview://auth"]
+
+[functions.ai]
+verify_jwt = true
+[functions.foods]
+verify_jwt = true

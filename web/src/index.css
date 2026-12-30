@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/gabarito';
+@import '@fontsource-variable/figtree';
+
+/* Porcelain by day, aubergine by night. Coral belongs to calories and to Scan; blue, amber and green to the macros. */
+:root {
+  color-scheme: light;
+  --ground: #e9edf4; --plate: #ffffff; --sunk: #dfe4ee; --ink: #241b35; --soft: #5d5570; --line: #cfd6e4;
+  --coral: #ff7d66; --protein: #3c78e6; --carbs: #e89a1c; --fat: #5fa833;
+  --breakfast: #ffb79f; --lunch: #ff7d66; --dinner: #d8452f; --snack: #8b2f56;
+  --tone: var(--plate); --bad: #b3261e; --good: #2f7a3d; --go: #241b35; --on-go: #ffffff; --shade: 36 27 53;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #1d152c; --plate: #2c2140; --sunk: #140e20; --ink: #f3effa; --soft: #b3a8c9; --line: #43355e;
+  --coral: #ff8a73; --protein: #78a6ff; --carbs: #f7b84a; --fat: #8fd15f;
+  --breakfast: #ffc9b5; --lunch: #ff8a73; --dinner: #e5553d; --snack: #c2608d;
+  --bad: #ff9a8f; --good: #8fd99b; --go: #f3effa; --on-go: #241b35; --shade: 8 4 16;
+}
+@theme inline {
+  --color-tone: var(--tone); --color-ground: var(--ground); --color-plate: var(--plate); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
+  --color-coral: var(--coral); --color-protein: var(--protein); --color-carbs: var(--carbs); --color-fat: var(--fat);
+  --color-bad: var(--bad); --color-good: var(--good); --color-go: var(--go); --color-on-go: var(--on-go);
+  --font-sans: 'Figtree Variable', system-ui, sans-serif; --font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
+  --radius-panel: 28px; --radius-ctl: 14px;
+}
+@layer base {
+  html { background: var(--ground); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  body { font-family: var(--font-sans); font-size: 16px; line-height: 1.45; overflow-x: clip; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+  input, select, textarea { font-size: 16px; }
+  input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  ::placeholder { color: var(--soft); opacity: 1; }
+}
+@layer components {
+  .num { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .field { width: 100%; min-height: 48px; border-radius: var(--radius-ctl); background: var(--tone); border: 1.5px solid transparent; padding: 0 14px; }
+  .field:focus { outline: none; border-color: var(--ink); }
+  textarea.field { padding-block: 12px; }
+  .panel, dialog.sheet { --tone: var(--ground); }
+  .panel { background: var(--plate); border-radius: var(--radius-panel); }
+}
+dialog.sheet {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 560px; max-height: 92dvh; border: 0; padding: 0;
+  background: var(--plate); color: var(--ink); border-radius: 30px 30px 0 0; overflow: hidden; flex-direction: column;
+  transition: transform .32s cubic-bezier(.2, .85, .25, 1), overlay .32s allow-discrete, display .32s allow-discrete; transform: translateY(100%);
+}
+dialog.sheet[open] { display: flex; transform: none; }
+@starting-style { dialog.sheet[open] { transform: translateY(100%); } }
+dialog.sheet::backdrop { background: rgb(var(--shade) / .5); transition: opacity .25s; }
+@starting-style { dialog.sheet[open]::backdrop { opacity: 0; } }
+@media (min-width: 800px) {
+  dialog.sheet { inset: 0; margin: auto; height: fit-content; border-radius: 30px; transform: translateY(24px) scale(.98); }
+  @starting-style { dialog.sheet[open] { transform: translateY(24px) scale(.98); } }
+}
+.arc { transition: stroke-dasharray 1s cubic-bezier(.3, .8, .3, 1), transform 1s cubic-bezier(.3, .8, .3, 1), opacity .25s; }
+.toast { animation: rise .28s cubic-bezier(.2, .85, .25, 1); }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+.sweep { animation: sweep 1.9s ease-in-out infinite alternate; }
+@keyframes sweep { from { top: 6%; } to { top: 92%; } }
+.pulse-soft { animation: soft 1.2s ease-in-out infinite alternate; }
+@keyframes soft { from { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
