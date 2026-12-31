@@ -4,7 +4,7 @@ vec3 spin(vec3 v) { return vec3(v.x * turn.y + v.z * turn.x, v.y, v.z * turn.y -
 void main() { vec3 q = spin(p); vn = spin(n); vm = m; gl_Position = vec4(q.x * fit.x, (q.y - fit.z) * fit.y, -q.z * 0.05, 1.0); }`
 const FS = `precision mediump float; uniform vec3 tint; varying vec3 vn; varying vec2 vm;
 void main() { vec3 n = normalize(vn), l = normalize(vec3(-0.45, 0.5, 0.75));
-  float key = max(dot(n, l), 0.0), fill = max(dot(n, normalize(vec3(0.8, 0.1, 0.45))), 0.0), rim = pow(1.0 - abs(n.z), 3.0);
+  float key = max(dot(n, l), 0.0), fill = max(dot(n, normalize(vec3(0.8, 0.1, 0.45))), 0.0), rim = pow(max(1.0 - abs(n.z), 0.0), 3.0);
   float shine = pow(max(dot(n, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0), 28.0);
   vec3 base = mix(tint, vec3(0.2, 0.22, 0.26), step(0.0, vm.y));
   vec3 c = base * (0.2 + 0.55 * key + 0.16 * fill) * vm.x + vec3(0.07) * shine + tint * rim * 0.18;
