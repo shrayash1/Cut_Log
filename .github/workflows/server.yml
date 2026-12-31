@@ -52,7 +52,14 @@ jobs:
       - name: Try one question to Gemini
         run: |
           source scripts/supabase-keys.sh
-          token=$(curl -fsS -X POST "$URL/auth/v1/signup" -H "apikey: $ANON" -H 'Content-Type: application/json' -d '{}' | jq -r .access_token)
+          # a changed sign-in setting takes a little while to apply
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sS -o signup.json -w '%{http_code}' -X POST "$URL/auth/v1/signup" -H "apikey: $ANON" -H 'Content-Type: application/json' -d '{}')
+            [ "$code" = 200 ] && break
+            echo "guest sign-in: HTTP $code $(jq -c '{error_code, msg}' signup.json)"; sleep 15
+          done
+          [ "$code" = 200 ]
+          token=$(jq -r .access_token signup.json)
           echo "::add-mask::$token"
           code=$(curl -sS -o answer.json -w '%{http_code}' -X POST "$URL/functions/v1/ai" -H "apikey: $ANON" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
             -d '{"kind":"coach","messages":[{"role":"user","content":"Reply with the word ready."}],"context":"Test."}')
