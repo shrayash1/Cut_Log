@@ -6,9 +6,14 @@ function pickFile(from: PhotoSource) {
   return new Promise<Blob | null>(done => {
     const i = document.createElement('input')
     i.type = 'file'; i.accept = 'image/*'
-    if (from === 'camera') i.capture = 'environment'
-    i.onchange = () => done(i.files?.[0] ?? null)
-    i.oncancel = () => done(null)
+    if (from === 'camera') i.setAttribute('capture', 'environment')
+    // on the page while it is used: some phones ignore `capture` on a detached input and open the photo library instead
+    i.hidden = true; i.dataset.pick = from
+    document.querySelector('input[data-pick]')?.remove()
+    document.body.append(i)
+    const end = (f: File | null) => { i.remove(); done(f) }
+    i.onchange = () => end(i.files?.[0] ?? null)
+    i.oncancel = () => end(null)
     i.click()
   })
 }
