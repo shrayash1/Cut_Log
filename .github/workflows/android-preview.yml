@@ -29,13 +29,24 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
       - name: Build the app
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
           npm ci --no-audit --no-fund
           npm test
           npx tsc --noEmit
+          # with a server set up, the app is built to use it; both values are public by design
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            source scripts/supabase-keys.sh
+            export VITE_SUPABASE_URL="$URL" VITE_SUPABASE_ANON_KEY="$ANON" VITE_AUTH_PROVIDERS=""
+          fi
           npx vite build --mode native
           npx cap add android
           python3 scripts/android-setup.py $((100 + ${{ github.run_number }}))
@@ -65,5 +76,5 @@ jobs:
             gh release upload apk-preview CutLog-new.apk --clobber
           else
             gh release create apk-preview CutLog-new.apk --prerelease --target "$GITHUB_SHA" --title "Cut Log New (Android, preview)" \
-              --notes "Installs beside the old app. To scan photos, add your AI key under Profile, AI."
+              --notes "Installs beside the old app. Scanning uses the server; your own AI key under Profile, AI is optional."
           fi
