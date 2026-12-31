@@ -1,7 +1,7 @@
 /** Measurements and an estimated body composition, shown on a figure shaped by them. */
 import { useState } from 'react'
 import { Camera, Images, Ruler, Trash2 } from 'lucide-react'
-import { bodyFat, bodyStats, type Girths, round1 } from '../core/body'
+import { bandOf, RANGES, bodyFat, bodyStats, type Girths, round1 } from '../core/body'
 import { dayLabel, isoDate } from '../core/dates'
 import { emptyProfile } from '../core/goals'
 import type { Body as BodyRow, Profile } from '../core/types'
@@ -26,6 +26,22 @@ type Unit = 'cm' | 'in'
 const show = (cm: number, u: Unit) => fmt(u === 'cm' ? cm : cm / INCH, 1)
 const latest = (rows: Doc<'body'>[], k: Spot, before?: string) => rows.filter(r => r.girths[k] && (!before || r.date < before)).at(-1)
 const FACING = [['front', 'Front'], ['side', 'Side'], ['back', 'Back']] as const, ANGLE = { front: 0, side: -Math.PI / 2, back: Math.PI }
+
+/** One measure against its published range, with a marker for where you are. */
+function Range({ name, value, range, note }: { name: string; value: number; range: (typeof RANGES)['bmi']; note: string }) {
+  const at = (v: number) => (100 * (Math.max(range.min, Math.min(range.max, v)) - range.min)) / (range.max - range.min), band = bandOf(range, value)
+  return (
+    <div className="mt-4 rounded-ctl bg-tone p-4">
+      <div className="flex items-baseline justify-between gap-3"><h3 className="text-[15px]">{name}</h3><span className={cx('text-sm font-semibold', band.ok ? 'text-kcal' : 'text-accent-text')}>{band.name}</span></div>
+      <p className="num mt-1 text-3xl">{fmt(value, range.digits)}</p>
+      <div className="relative mt-6 flex h-2 gap-1" aria-hidden="true">
+        {range.bands.map((b, i) => <span key={b.to} className={cx('rounded-full', b.ok ? 'bg-kcal' : 'bg-sunk')} style={{ flexGrow: at(b.to) - at(range.bands[i - 1]?.to ?? range.min), flexBasis: 0 }} />)}
+        <span className="absolute -top-1 h-4 w-[3px] -translate-x-1/2 rounded-full bg-ink" style={{ left: `${at(value)}%` }}><span className="absolute bottom-full left-1/2 -translate-x-1/2 pb-0.5 text-xs">You</span></span>
+      </div>
+      <p className="mt-3 text-sm text-soft">{note}</p>
+    </div>
+  )
+}
 
 export default function Body() {
   const p = useProfile() ?? emptyProfile(), rows = useBody(), weights = useWeights() ?? [], theme = useTheme(), unit: Unit = p.tape ?? 'cm'
@@ -53,9 +69,10 @@ export default function Body() {
           <p className="font-display tight text-[clamp(2.8rem,13vw,4rem)] leading-[.92] font-bold tracking-tight">About {fmt(fat.est!.pct)}% body fat</p>
           <p className="mt-3 text-soft">Most likely between {fmt(fat.est!.low)} and {fmt(fat.est!.high)}%. Tape estimates can be a few points off, but the change over time is reliable if you measure the same way.</p>
           {first && first !== fat && <p className="mt-3 font-medium">{Math.abs(fat.est!.pct - first.est!.pct) < 0.3 ? 'No real change' : `${fat.est!.pct < first.est!.pct ? 'Down' : 'Up'} ${fmt(Math.abs(fat.est!.pct - first.est!.pct), 1)} points`} since {dayLabel(first.date)}</p>}
-          <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-line py-4">{([['Fat', s.fatKg != null ? `${fmt(s.fatKg, 1)} kg` : '–'], ['Everything else', s.leanKg != null ? `${fmt(s.leanKg, 1)} kg` : '–'], ['Waist to height', s.waistToHeight != null ? fmt(s.waistToHeight, 2) : '–']] as const).map(([k, v]) => <div key={k}><dd className="num text-2xl">{v}</dd><dt className="text-[13px] leading-tight text-soft">{k}</dt></div>)}</dl>
-          {s.waistToHeight != null && <p className="mt-2 text-sm text-soft">Health services suggest keeping your waist under half your height, a ratio below 0.5.</p>}
+          <dl className="mt-5 grid grid-cols-2 gap-3 border-y border-line py-4">{([['Fat', s.fatKg != null ? `${fmt(s.fatKg, 1)} kg` : '–'], ['Everything else', s.leanKg != null ? `${fmt(s.leanKg, 1)} kg` : '–']] as const).map(([k, v]) => <div key={k}><dd className="num text-2xl">{v}</dd><dt className="text-[13px] leading-tight text-soft">{k}</dt></div>)}</dl>
         </> : <><h2 className="text-3xl">{any ? 'Almost there' : 'See your shape change'}</h2><p className="mt-2 text-soft">{!p.sex || !p.heightCm ? 'Add your height and sex under Goal and body in your profile. The formula needs both.' : `Measure your waist and neck${p.sex === 'female' ? ' and hips' : ''} to get a body fat estimate. Everything else is optional.`}</p></>}
+        {s.waistToHeight != null && <Range name="Waist to height" value={s.waistToHeight} range={RANGES.waistToHeight} note="Healthy is 0.4 to 0.49: your waist under half your height (NICE)." />}
+        {kg && p.heightCm ? <Range name="BMI" value={kg / (p.heightCm / 100) ** 2} range={RANGES.bmi} note="WHO adult range is 18.5 to 24.9. For South Asian people, health risk tends to rise from 23. BMI can't tell muscle from fat." /> : null}
         <div className="mt-5 flex gap-2"><Button kind="accent" className="flex-1" onClick={() => setAdding(true)}><Ruler size={19} />Measure</Button><Button className="flex-1" onClick={() => setPhoto(true)}><Camera size={19} />From a photo</Button></div>
         {shot && <div className="mt-4 flex items-center gap-2 rounded-ctl bg-tone pl-4"><p className="flex-1 py-3 text-[15px]">Photo guess, {dayLabel(shot.date).toLowerCase()}: <b className="font-semibold">{fmt(shot.photo!.low)} to {fmt(shot.photo!.high)}%</b><span className="block text-sm text-soft">Rough, and kept apart from your tape results.</span></p><IconButton label="Delete the photo guess" onClick={async () => { const { id, photo: _p, ...r } = shot; if (Object.keys(r.girths).length) await put('body', id, r); else await remove('body', id) }}><Trash2 size={18} /></IconButton></div>}
         {series.length > 1 && <><h2 className="mt-8 text-xl">Over time</h2><div className="mt-3 flex flex-wrap gap-2">{fats.length > 1 && <Chip on={pick === 'fat'} onClick={() => setPick('fat')}>Body fat</Chip>}{ORDER.filter(k => rows.filter(r => r.girths[k]).length > 1).map(k => <Chip key={k} on={pick === k} onClick={() => setPick(k)}>{NAMES[k][0]}</Chip>)}</div><Trend points={series} unit={pick === 'fat' ? '%' : unit} /></>}
