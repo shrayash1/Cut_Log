@@ -14,6 +14,7 @@ import { AiSheet } from './AiSheet'
 import { setTheme, type Theme, useTheme } from '../ui/theme'
 import { Button, Chip, fmt, Notice, Segments, Sheet, Title, toast } from '../ui/kit'
 import { DEMO } from './food'
+import { ARTIFACT } from '../mode'
 import { STYLES } from '../core/ideas'
 import { usePrefs } from '../services/reminders'
 import { KitchenSheet } from './Ideas'
@@ -42,9 +43,9 @@ export default function Profile() {
           <Block title="Reminders"><Row title="Meals, water and more" value={notify ? reminderNames(notify) : ' '} onClick={() => setOpen('reminders')} /></Block>
           <Block title="Appearance"><div onPointerDown={e => { tap = { x: e.clientX, y: e.clientY } }} onKeyDown={() => { tap = undefined }}><Segments<Theme> label="Theme" value={theme} onChange={t => setTheme(t, tap)} options={[['dark', 'Dark'], ['light', 'Light'], ['system', 'Automatic']]} /></div><p className="mt-5 mb-2 font-medium">Daily score on Today</p><Segments label="Daily score on Today" value={p.hideScore ? 'hide' : 'show'} options={[['show', 'Show'], ['hide', 'Hide']]} onChange={v => void put('profile', 'me', { ...p, hideScore: v === 'hide' })} /></Block>
         </div>
-        <div className="grid gap-8"><AccountBlock />
-          <Block title="AI"><Row title="Scans and coach" value={own ? `Your ${AI[own.provider].name} key` : backend && !DEMO ? 'Cut Log AI (Gemini)' : 'Gemini, ChatGPT or Claude'} onClick={() => setOpen('ai')} /></Block>
-          <Block title="Your data"><p className="mb-4 text-[15px] text-soft">Save a copy of your diary, or bring one in. Files from the first Cut Log work too.</p><div className="flex flex-wrap gap-3">{!DEMO && <Button onClick={async () => { try { await platform.saveFile(`cutlog-backup-${isoDate()}.json`, await exportAll()) } catch { toast("The backup couldn't be saved") } }}>Save a backup</Button>}<RestoreButton>Bring in a backup</RestoreButton></div></Block>
+        <div className="grid gap-8">{!ARTIFACT && <AccountBlock />}
+          {!ARTIFACT && <Block title="AI"><Row title="Scans and coach" value={own ? `Your ${AI[own.provider].name} key` : backend && !DEMO ? 'Cut Log AI (Gemini)' : 'Gemini, ChatGPT or Claude'} onClick={() => setOpen('ai')} /></Block>}
+          {ARTIFACT ? <Block title="Your data"><p className="mb-4 text-[15px] text-soft">Your diary is saved in this artifact, private to you. Scans and the coach use Claude on your plan.</p><Button onClick={async () => { try { await navigator.clipboard.writeText(await exportAll()); toast('Backup copied. Paste it somewhere safe.') } catch { toast("The backup couldn't be copied") } }}>Copy a backup</Button></Block> : <Block title="Your data"><p className="mb-4 text-[15px] text-soft">Save a copy of your diary, or bring one in. Files from the first Cut Log work too.</p><div className="flex flex-wrap gap-3">{!DEMO && <Button onClick={async () => { try { await platform.saveFile(`cutlog-backup-${isoDate()}.json`, await exportAll()) } catch { toast("The backup couldn't be saved") } }}>Save a backup</Button>}<RestoreButton>Bring in a backup</RestoreButton></div></Block>}
           <p className="px-2 text-sm text-soft">Food data from USDA FoodData Central and Open Food Facts (Open Database License). Photo results are estimates. Cut Log gives general information, not medical advice.</p></div>
       </div>
       {(open === 'targets' || open === 'body') && <GoalSheet key={open} p={p} weights={weights} mode={open} onClose={() => setOpen(null)} />}

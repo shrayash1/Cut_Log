@@ -12,6 +12,7 @@
     "test:db": "bash supabase/tests/run.sh",
     "test:e2e": "node e2e/run.mjs",
     "build:demo": "vite build --mode demo && node scripts/demo-page.mjs",
+    "build:artifact": "vite build --mode artifact && node scripts/artifact-page.mjs",
     "android:sync": "vite build --mode native && cap sync android"
   },
   "dependencies": {

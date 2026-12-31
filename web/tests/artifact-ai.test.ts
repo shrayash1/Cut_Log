@@ -50,7 +50,7 @@ describe('Claude in the artifact', () => {
   })
   test('estimates a food that was typed in', async () => {
     const f = fake(JSON.stringify({ name: 'Chicken momo, 10 pieces', grams: 300, kcal: 500.4, protein: 26, carbs: 56, fat: 18, fiber: 3 }))
-    expect(await claudeClient(f.sample).estimate('10 chicken momo')).toEqual({ name: 'Chicken momo, 10 pieces', kcal: 500, protein: 26, carbs: 56, fat: 18, fiber: 3 })
+    expect(await claudeClient(f.sample).estimate('10 chicken momo')).toEqual({ name: 'Chicken momo, 10 pieces', grams: 300, kcal: 500, protein: 26, carbs: 56, fat: 18, fiber: 3 })
     expect(f.calls[0]!.input).toContain('10 chicken momo')
   })
   test('rejects a reply that is not an estimate', async () => {

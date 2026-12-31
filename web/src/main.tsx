@@ -8,6 +8,7 @@ import { startAccount } from './services/account'
 import { startReminders } from './services/reminders'
 import { importOldPhoneData } from './services/upgrade'
 import { isDark, startTheme } from './ui/theme'
+import { ARTIFACT } from './mode'
 
 /** If a screen fails, say so and offer a way back instead of showing nothing. */
 class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
@@ -23,8 +24,15 @@ await initPlatform()
 startTheme()
 await loadAi()
 if (import.meta.env.MODE === 'demo') await (await import('./demo')).startDemo()
-await importOldPhoneData().catch(e => console.error('old diary not imported', e))
+const root = createRoot(document.getElementById('root')!)
+if (ARTIFACT) await (await import('./artifact')).startArtifact().catch(e => {
+  console.error(e)
+  document.getElementById('boot')?.remove()
+  root.render(<main role="alert" className="mx-auto grid min-h-dvh max-w-sm place-content-center gap-3 px-6 text-center"><h1 className="text-3xl">Your diary didn't load</h1><p className="text-soft">Nothing was changed. Check your connection, then reload the page.</p></main>)
+  throw e
+})
+else await importOldPhoneData().catch(e => console.error('old diary not imported', e))
 void startAccount()
-createRoot(document.getElementById('root')!).render(<StrictMode><Safe><App /></Safe></StrictMode>)
+root.render(<StrictMode><Safe><App /></Safe></StrictMode>)
 platform.ready(isDark())
 startReminders()

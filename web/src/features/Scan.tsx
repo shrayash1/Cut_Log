@@ -15,6 +15,7 @@ import { type Draft, type DraftItem, scanPhoto, type Seen, toItems } from '../se
 import { Button, cx, fmt, Grams, IconButton, Notice, Sheet, Title } from '../ui/kit'
 import { MiniPlate } from '../ui/Plate'
 import { setShutter } from '../ui/shutter'
+import { ARTIFACT } from '../mode'
 import { AllergenWarning, DEMO, FoodSearch, kcalOf, Macros, sourceName } from './food'
 import { log, MealPicker } from './entry'
 import { AiSheet, ConnectAi } from './AiSheet'
@@ -25,7 +26,7 @@ const Corners = () => <>{['top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl', '
 /** The camera is already open on this screen, so one tap takes the photo. If it can't open, the shutter uses the phone's camera app. */
 function useLiveCamera(active: boolean) {
   const video = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false), [want, setWant] = useState(true)
-  const can = !DEMO && !!navigator.mediaDevices?.getUserMedia
+  const can = !DEMO && !ARTIFACT && !!navigator.mediaDevices?.getUserMedia
   useEffect(() => {
     if (!can || !want || !active) return
     let stream: MediaStream | undefined, gone = false

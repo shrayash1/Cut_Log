@@ -4,8 +4,8 @@ A food and macro tracker. **This repo is public: never commit health data, scree
 New chat? Read `PROJECT-MEMORY.md` first, not the whole codebase.
 
 ## The apps
-- `index.html`: source of the artifact published at https://claude.ai/artifact/C1hYkSmQ4QEZqQkdzC1saE (page content only; the Artifact tool adds the document skeleton). Logged data lives in its database (`days/<date>`, `config/main`), not in this repo.
-- `web/`: the new app (React, TypeScript, Vite, Capacitor, Supabase) for web and Android, with a preview build. It is being moved onto the artifact.
+- The artifact https://claude.ai/artifact/C1hYkSmQ4QEZqQkdzC1saE is built from `web/` (`npm run build:artifact`); root `index.html` is the old page, no longer published. Logged data lives in its database (`days/<date>`, `config/main`), not in this repo.
+- `web/`: the new app (React, TypeScript, Vite, Capacitor, Supabase) for web and Android, with a preview build. It runs on the artifact too.
 - `app/`: old Android wrapper. `ios/CutLog`: SwiftUI port, never compiled.
 
 ## Artifact rules
@@ -14,7 +14,7 @@ New chat? Read `PROJECT-MEMORY.md` first, not the whole codebase.
 - If it may have changed elsewhere, read it first and sync the source before editing.
 
 ## Commands (in `web/`)
-- `npx tsc --noEmit` · `npx vitest run [file]` · `npm run build` · `npm run test:e2e` (after a build) · `npm run build:demo`
+- `npx tsc --noEmit` · `npx vitest run [file]` · `npm run build` · `npm run test:e2e` (after a build) · `npm run build:demo` · `npm run build:artifact`
 - Cloud sessions have Playwright and Chromium, but no Android SDK.
 
 ## Where things live (`web/src/`)

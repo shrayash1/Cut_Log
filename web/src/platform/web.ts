@@ -1,4 +1,5 @@
 import type { Reminder } from '../core/reminders'
+import { ARTIFACT } from '../mode'
 import { type Notifications, type Platform, type PhotoSource, type ReminderAction } from './types'
 
 function pickFile(from: PhotoSource) {
@@ -65,5 +66,5 @@ export const web: Platform = {
     a.href = url; a.download = name; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 10000)
   },
-  health: null, notifications: browserNotifications(),
+  health: null, notifications: ARTIFACT ? null : browserNotifications(),
 }

@@ -11,7 +11,7 @@ import { type ApiCode, ApiError } from '../services/live'
 export type Sample = (input: string | { role: 'user' | 'assistant'; content: string }[], opts?: {
   images?: Blob; onText?: (u: { text: string }) => void; modelTier?: 'quick' | 'default' | 'complex'; cache?: boolean
 }) => Promise<{ text: string; truncated?: boolean }>
-export type Estimate = Nutrients & { name: string }
+export type Estimate = Nutrients & { name: string; grams: number }
 
 const OFF = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable', 'session_expired'])
 const code = (c: string): ApiCode => (OFF.has(c) ? 'claude_off' : c === 'rate_limited' ? 'claude_limit' : c === 'refused' ? 'refused' : c === 'image_rejected' ? 'bad_image' : 'unavailable')
@@ -20,7 +20,7 @@ const json = (t: string) => t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)
 
 const ESTIMATE = `Estimate the nutrition of this food for a food diary. If no amount is given, assume one normal serving and say it in the name.
 Reply with only one JSON object and no other text:
-{"name": string (short, with the amount), "kcal": number, "protein": number (grams), "carbs": number (grams), "fat": number (grams), "fiber": number (grams)}
+{"name": string (short, with the amount), "grams": number (weight of that amount), "kcal": number, "protein": number (grams), "carbs": number (grams), "fat": number (grams), "fiber": number (grams)}
 The food, as typed by the person: `
 
 export function claudeClient(sample: Sample): Pick<Backend, 'scan' | 'coach' | 'body' | 'wake'> & { estimate(text: string): Promise<Estimate> } {
@@ -61,8 +61,8 @@ export function claudeClient(sample: Sample): Pick<Backend, 'scan' | 'coach' | '
     async estimate(text) {
       return (await ask(ESTIMATE + JSON.stringify(text.slice(0, 200)), t => {
         const j = JSON.parse(json(t)), n = (v: unknown) => (typeof v === 'number' && v >= 0 && v < 10000 ? Math.round(v * 10) / 10 : NaN)
-        const out: Estimate = { name: String(j.name ?? text).slice(0, 80), kcal: Math.round(n(j.kcal)), protein: n(j.protein), carbs: n(j.carbs), fat: n(j.fat) }
-        if ([out.kcal, out.protein, out.carbs, out.fat].some(Number.isNaN)) throw new Error('not an estimate')
+        const out: Estimate = { name: String(j.name ?? text).slice(0, 80), grams: Math.round(n(j.grams)), kcal: Math.round(n(j.kcal)), protein: n(j.protein), carbs: n(j.carbs), fat: n(j.fat) }
+        if (!(out.grams > 0) || [out.kcal, out.protein, out.carbs, out.fat].some(Number.isNaN)) throw new Error('not an estimate')
         if (!Number.isNaN(n(j.fiber))) out.fiber = n(j.fiber)
         return out
       }, { modelTier: 'quick' })).result

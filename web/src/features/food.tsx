@@ -4,7 +4,7 @@ import { Search } from 'lucide-react'
 import type { Food, Item, Nutrients } from '../core/types'
 import { ALLERGENS, MICROS } from '../core/types'
 import { itemNutrients, scale, sumItems } from '../core/nutrition'
-import { explain, searchFoods } from '../services/backend'
+import { backend, explain, searchFoods } from '../services/backend'
 import { Button, Chip, cx, Field, fmt, Grams, Notice } from '../ui/kit'
 import { MiniPlate } from '../ui/Plate'
 import { DEMO } from '../mode'
@@ -12,6 +12,7 @@ import { DEMO } from '../mode'
 export { DEMO }
 export function sourceName(i: Item) {
   if (!i.food) return i.manual ? 'Entered by hand' : 'No nutrition yet'
+  if (i.food.id.startsWith('estimate-')) return "Claude's estimate"
   return i.food.source === 'usda' ? 'USDA' : i.food.source === 'off' ? 'Open Food Facts' : DEMO ? 'Example value' : 'Your food'
 }
 export function Macros({ n, className }: { n: Nutrients; className?: string }) {
@@ -33,6 +34,15 @@ export function FoodSearch({ onPick, initial = '' }: { onPick: (f: Food) => void
     // foods on the device show at once, packaged products join them when they arrive
     try { const foods = await searchFoods(text, early => { if (still()) setState({ foods: early, q: text, busy: true }) }); if (still()) setState({ foods, q: text }) } catch (err) { if (still()) setState({ error: explain(err) }) }
   }
+  /** for a dish no table lists, where the artifact's Claude can judge it */
+  async function ask() {
+    const me = ++asked.current
+    setState({ busy: true })
+    try {
+      const { name, grams, ...n } = await backend!.estimate!(q.trim())
+      if (asked.current === me) { setState({}); onPick({ source: 'custom', id: `estimate-${Date.now()}`, name, per100: scale(n, 100 / grams), servingG: grams }) }
+    } catch (err) { if (asked.current === me) setState({ error: explain(err) }) }
+  }
   return (
     <div>
       <form onSubmit={go} role="search" className="flex gap-2">
@@ -43,6 +53,7 @@ export function FoodSearch({ onPick, initial = '' }: { onPick: (f: Food) => void
         {state.busy && <p className={cx('pulse-soft text-center text-soft', state.foods ? 'pb-3 text-sm' : 'py-6')}>{state.foods ? 'Looking for packaged products' : 'Searching food databases'}</p>}
         {state.error && <Notice tone="bad">{state.error}</Notice>}
         {state.foods?.length === 0 && <Notice>Nothing found for “{state.q}”. Try a simpler name, like “rice cooked”, or type the numbers in yourself.</Notice>}
+        {state.foods && !state.busy && backend?.estimate && <Button className="mb-2 w-full" onClick={() => void ask()}>Ask Claude to estimate “{state.q}”</Button>}
         {!!state.foods?.length && (
           <ul className="-mx-2">
             {state.foods.map(f => (

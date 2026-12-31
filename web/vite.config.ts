@@ -4,18 +4,21 @@ import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// Modes: production = website and PWA, native = the Android bundle, demo = the self-contained preview.
-export default defineConfig(({ mode }) => ({
+// Modes: production = website and PWA, native = the Android bundle, demo = the self-contained preview, artifact = the claude.ai artifact.
+export default defineConfig(({ mode }) => {
+  // both run as an artifact page: no server, no browser database
+  const page = mode === 'demo' || mode === 'artifact'
+  return {
   base: mode === 'production' ? '/' : './',
-  define: mode === 'demo' ? { 'import.meta.env.VITE_SUPABASE_URL': '""' } : {},
+  define: page ? { 'import.meta.env.VITE_SUPABASE_URL': '""' } : {},
   // the preview must work where the browser blocks IndexedDB, so it keeps everything in memory
-  resolve: { alias: mode === 'demo' ? [{ find: /^\.\/idb$/, replacement: fileURLToPath(new URL('./src/data/idb.demo.ts', import.meta.url)) }] : [] },
+  resolve: { alias: page ? [{ find: /^\.\/idb$/, replacement: fileURLToPath(new URL('./src/data/idb.demo.ts', import.meta.url)) }] : [] },
   build: {
-    outDir: mode === 'demo' ? 'dist-demo' : 'dist', target: 'es2022',
+    outDir: page ? `dist-${mode}` : 'dist', target: 'es2022',
     // the food table is one large data file of its own, loaded only when a food is looked up
     chunkSizeWarningLimit: 650,
     // plain file names, so updating the preview replaces its files instead of piling up new ones
-    ...(mode === 'demo' && { modulePreload: { polyfill: false }, rollupOptions: { output: { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } } }),
+    ...(page && { modulePreload: { polyfill: false }, rollupOptions: { output: { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } } }),
   },
   plugins: [
     react(), tailwind(),
@@ -32,4 +35,5 @@ export default defineConfig(({ mode }) => ({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: '/index.html', importScripts: ['sw-sync.js'], cleanupOutdatedCaches: true },
     }),
   ],
-}))
+}
+})

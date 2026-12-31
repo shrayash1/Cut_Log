@@ -26,7 +26,7 @@ export interface Backend {
   /** packaged products and barcodes; everyday foods are in the table that ships with the app */
   searchFoods(q: string): Promise<Food[]>
   /** the nutrition of a food described in words; only the artifact's Claude offers it */
-  estimate?(text: string): Promise<Nutrients & { name: string }>
+  estimate?(text: string): Promise<Nutrients & { name: string; grams: number }>
 }
 export interface AuthBackend {
   providers: Provider[]

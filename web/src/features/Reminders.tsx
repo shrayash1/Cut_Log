@@ -10,6 +10,7 @@ import { anyOn, clock, savePrefs, useComing, useHabits, usePermission } from '..
 import { Button, cx, Notice, Segments, Sheet, Switch, TimeInput } from '../ui/kit'
 import { MEAL_NAME } from '../ui/Plate'
 import { DEMO } from './food'
+import { ARTIFACT } from '../mode'
 
 const WEEKDAYS = Array.from({ length: 7 }, (_, i) => [String(i), new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'long' })] as const)
 function Row({ name, note, on, onChange, children }: { name: string; note: string; on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
@@ -42,7 +43,8 @@ export function ReminderSheet({ onClose }: { onClose: () => void }) {
   }
   return (
     <Sheet title="Reminders" onClose={onClose}>
-      {DEMO ? <Notice>This preview can't send reminders. In the app, the first switch you turn on asks your phone for permission.</Notice>
+      {ARTIFACT ? <Notice>Reminders can't arrive inside Claude. The website and Android app can send them.</Notice>
+        : DEMO ? <Notice>This preview can't send reminders. In the app, the first switch you turn on asks your phone for permission.</Notice>
         : perm.state === 'none' ? <Notice>This browser can't show reminders. On an iPhone, add Cut Log to your Home Screen first.</Notice>
         : on && perm.state === 'denied' ? <Notice tone="bad">Notifications are blocked for Cut Log, so nothing will arrive. Allow them in your {platform.kind === 'native' ? "phone's" : "browser's"} settings.</Notice>
         : on && perm.state === 'ask' ? <div className="grid gap-2"><Notice>Reminders need your permission before they can arrive.</Notice><Button kind="accent" onClick={() => void perm.ask()}>Allow notifications</Button></div>

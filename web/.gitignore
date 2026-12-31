@@ -8,3 +8,4 @@ dist-demo/
 *.keystore
 *.p12
 test-results/
+dist-artifact/

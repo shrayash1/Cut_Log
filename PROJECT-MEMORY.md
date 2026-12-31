@@ -3,18 +3,14 @@
 Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
 
 ## Where it stands
-- The live artifact is still the old single-file page (root `index.html`).
-- The new app (`web/`) passes its tests and builds. It is not hosted yet, and no Android build has been made from it.
-- **In progress: putting the new app on the live artifact.**
-  - Done, with tests: data mapping, live database link, Claude client, Apple Health buttons.
-  - Left: artifact startup code, `artifact` build mode and page script, artifact-only wording, browser check, publish, then update `CLAUDE.md`.
+- The live artifact runs the new app (`web/`, artifact build), since 31 Dec 2026. Root `index.html` is the old page, kept for reference; restore it from the artifact's version history (`1798045332-4852`) if needed.
 
 ## How the artifact move works
 - The database keeps the old shape, so the old page can be restored from version history, and the Health sync chat and food-photo skill still work. New-app extras sit under `app` keys.
 - Nothing is written before the real diary has loaded, only changed fields are written, and photos stay on the device.
 - Checked against a private backup of the real diary: opening it writes nothing and the totals match.
 - The artifact page has no network: no live camera (use the file picker), no Gemini, no server calls.
-- Publishing: slug `592d8373-8211-4bcb-997f-5ceb699bec5f`, check the live version first, replace the files, leave capabilities alone.
+- Publishing: slug `592d8373-8211-4bcb-997f-5ceb699bec5f`, check the live version first, replace the files, leave capabilities alone. Build with `npm run build:artifact`, which lists the files (add `icon-192.png`). After updating, read the live `index.html`: if the host wrapped it in a base `<style>` (white page, 14px font), delete that style with `edit_version`.
 
 ## AI
 - Artifact: Claude is built in, no key.
