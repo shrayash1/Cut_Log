@@ -13,22 +13,24 @@ import { History } from './History'
 import { MEAL_NAME } from '../ui/Plate'
 import { Button, cx, fmt, Notice, Segments, Title, toast } from '../ui/kit'
 
+import { inUnit, toKg, weightUnit } from '../core/units'
 const tick = { fill: 'var(--soft)', fontSize: 13 }, short = (d: string) => parseDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 const tip = { contentStyle: { background: 'var(--go)', color: 'var(--on-go)', border: 0, borderRadius: 14, padding: '8px 12px' }, itemStyle: { color: 'var(--on-go)' }, labelStyle: { color: 'var(--on-go)', fontWeight: 600 } }
-const kg = (n: number) => `${fmt(n, 1)} kg`
-const signed = (n: number) => (Math.abs(n) < 0.05 ? 'no change' : `${n > 0 ? 'up' : 'down'} ${kg(Math.abs(n))}`)
 type Range = '30' | '90' | 'all'
 
 export default function Progress({ onOpen }: { onOpen: (date: string) => void }) {
   const today = isoDate(), p = useProfile() ?? emptyProfile(), weights = useWeights(), entries = useEntries(addDays(today, -13), today)
   const [view, setView] = useState<'overview' | 'body' | 'habits'>('overview'), [range, setRange] = useState<Range>('90'), [w, setW] = useState(''), [on, setOn] = useState(today)
   if (!weights || !entries) return <Title>Progress</Title>
+  const imp = p.tape === 'in', unit = weightUnit(imp), kg = (n: number) => `${fmt(inUnit(n, imp), 1)} ${unit}`, signed = (n: number) => (Math.abs(n) < 0.05 ? 'no change' : `${n > 0 ? 'up' : 'down'} ${kg(Math.abs(n))}`)
   const trend = weightTrend(weights).filter(x => range === 'all' || x.date > addDays(today, -Number(range))), last = weights.at(-1), start = p.startKg ?? weights[0]?.kg
   const part = goalProgress(start, p.goalKg, last?.kg), r = weekReport(entries, weights, p.targets, today), t = p.targets
-  const values = trend.flatMap(x => [x.kg, x.trend]).concat(p.goalKg && range === 'all' ? [p.goalKg] : []), lo = Math.floor(Math.min(...values) - 0.5), hi = Math.ceil(Math.max(...values) + 0.5)
+  // the chart is drawn in the unit on show
+  const goal = p.goalKg ? inUnit(p.goalKg, imp) : undefined, points = trend.map(x => ({ ...x, kg: inUnit(x.kg, imp), trend: inUnit(x.trend, imp) }))
+  const values = points.flatMap(x => [x.kg, x.trend]).concat(goal && range === 'all' ? [goal] : []), lo = Math.floor(Math.min(...values) - 0.5), hi = Math.ceil(Math.max(...values) + 0.5)
   async function save(e: FormEvent) {
-    e.preventDefault(); const n = Number(w); if (!(n >= 25 && n <= 400)) return
-    await put('weight', on, { date: on, kg: Math.round(n * 100) / 100 }); setW(''); toast(`${kg(n)} saved`)
+    e.preventDefault(); const n = toKg(Number(w), imp); if (!(n >= 25 && n <= 400)) return
+    await put('weight', on, { date: on, kg: n }); setW(''); toast(`${kg(n)} saved`)
   }
   const diff = r.avgKcal == null ? 0 : Math.round(r.avgKcal - t.kcal)
   const change = r.avgKcal == null || !r.prevKcal ? null : Math.round((r.avgKcal / r.prevKcal - 1) * 100)
@@ -49,17 +51,17 @@ export default function Progress({ onOpen }: { onOpen: (date: string) => void })
               <div className="mt-2 flex justify-between text-sm"><span className="text-soft">Start {kg(start!)}</span><span className="font-semibold">{part >= 1 ? 'Goal reached' : `${kg(Math.abs(last.kg - p.goalKg!))} to go`}</span><span className="text-soft">Goal {kg(p.goalKg!)}</span></div></div>}
           </> : <div className="mt-3"><Notice>Add today's weight to start your chart. Mornings, before eating, are the most consistent.</Notice></div>}
           <form onSubmit={save} className="mt-5 flex gap-2">
-            <input className="field min-w-0 flex-1" type="number" inputMode="decimal" step="0.01" min={25} max={400} placeholder="Weight in kg" aria-label="Weight in kilograms" value={w} onChange={e => setW(e.target.value)} />
+            <input className="field min-w-0 flex-1" type="number" inputMode="decimal" step="0.01" min={imp ? 55 : 25} max={imp ? 880 : 400} placeholder={`Weight in ${unit}`} aria-label={imp ? 'Weight in pounds' : 'Weight in kilograms'} value={w} onChange={e => setW(e.target.value)} />
             <input className="field min-w-0 flex-1" type="date" aria-label="Date weighed" max={today} value={on} onChange={e => setOn(e.target.value || today)} /><Button kind="main" type="submit" disabled={!w}>Save</Button>
           </form>
           {trend.length > 1 && <>
             <div className="mt-6"><Segments label="Time shown" value={range} onChange={setRange} options={[['30', '30 days'], ['90', '90 days'], ['all', 'All']]} /></div>
             <div className="mt-4 h-60" role="img" aria-label={`Weight chart from ${kg(trend[0]!.kg)} to ${kg(trend.at(-1)!.kg)}`}>
-              <ResponsiveContainer><ComposedChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
+              <ResponsiveContainer><ComposedChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -14 }}>
                 <defs><linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--kcal)" stopOpacity={.34} /><stop offset="1" stopColor="var(--kcal)" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid stroke="var(--line)" vertical={false} /><XAxis dataKey="date" tickFormatter={short} tick={tick} tickLine={false} axisLine={false} minTickGap={44} /><YAxis domain={[lo, hi]} allowDecimals={false} tick={tick} tickLine={false} axisLine={false} width={50} />
-                <Tooltip {...tip} labelFormatter={d => short(String(d))} formatter={(v, n) => [kg(Number(v)), n === 'kg' ? 'Weighed' : 'Trend']} cursor={{ stroke: 'var(--line)' }} />
-                {p.goalKg && p.goalKg >= lo && p.goalKg <= hi && <ReferenceLine y={p.goalKg} stroke="var(--ink)" strokeDasharray="5 5" label={{ value: 'Goal', fill: 'var(--ink)', fontSize: 13, position: 'insideBottomRight' }} />}
+                <Tooltip {...tip} labelFormatter={d => short(String(d))} formatter={(v, n) => [`${fmt(Number(v), 1)} ${unit}`, n === 'kg' ? 'Weighed' : 'Trend']} cursor={{ stroke: 'var(--line)' }} />
+                {goal && goal >= lo && goal <= hi && <ReferenceLine y={goal} stroke="var(--ink)" strokeDasharray="5 5" label={{ value: 'Goal', fill: 'var(--ink)', fontSize: 13, position: 'insideBottomRight' }} />}
                 <Area dataKey="trend" type="monotone" stroke="none" fill="url(#under)" baseValue={lo} tooltipType="none" activeDot={false} isAnimationActive={false} />
                 <Line dataKey="kg" stroke="var(--accent)" strokeWidth={0} dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0, opacity: .55 }} isAnimationActive={false} /><Line dataKey="trend" type="monotone" stroke="var(--kcal)" strokeWidth={3.5} dot={false} strokeLinecap="round" isAnimationActive={false} />
               </ComposedChart></ResponsiveContainer>

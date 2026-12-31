@@ -5,6 +5,7 @@ import { isoDate } from '../core/dates'
 import { importRows, one, put } from '../data/db'
 import { parseLegacy } from '../core/legacy'
 import { COLLECTIONS, type Row } from '../core/types'
+import { HeightField, UnitSwitch, WeightField } from '../ui/units'
 import { Button, cx, Field, fmt, Notice, Segments, toast } from '../ui/kit'
 
 export const GOALS = [['lose', 'Lose fat'], ['maintain', 'Maintain'], ['gain', 'Build muscle']] as const
@@ -18,9 +19,10 @@ export function BodyFields({ v, set }: { v: BodyForm; set: (v: BodyForm) => void
   return (
     <div className="grid grid-cols-2 gap-4">
       <div className="col-span-2"><p className="mb-1.5 text-[15px] font-medium">Sex, for the energy formula</p><Segments<Sex | ''> label="Sex" value={v.p.sex ?? ''} options={[['female', 'Female'], ['male', 'Male']]} onChange={s => up({ sex: s as Sex })} /></div>
-      <Field label="Age" suffix="years" {...n} min={18} max={100} value={v.p.age ?? ''} onChange={e => up({ age: num(e.target.value) })} /><Field label="Height" suffix="cm" {...n} min={100} max={250} value={v.p.heightCm ?? ''} onChange={e => up({ heightCm: num(e.target.value) })} />
-      <Field label="Weight now" suffix="kg" {...n} min={25} max={400} value={v.kg ?? ''} onChange={e => set({ ...v, kg: num(e.target.value) })} />
-      {v.p.goal !== 'maintain' ? <Field label="Goal weight" suffix="kg" {...n} min={25} max={400} value={v.p.goalKg ?? ''} onChange={e => up({ goalKg: num(e.target.value) })} /> : <span />}
+      <div className="col-span-2"><UnitSwitch imperial={v.p.tape === 'in'} onChange={tape => up({ tape })} /></div>
+      <Field label="Age" suffix="years" {...n} min={18} max={100} value={v.p.age ?? ''} onChange={e => up({ age: num(e.target.value) })} /><HeightField cm={v.p.heightCm} imperial={v.p.tape === 'in'} onCm={heightCm => up({ heightCm })} />
+      <WeightField label="Weight now" kg={v.kg} imperial={v.p.tape === 'in'} onKg={kg => set({ ...v, kg })} />
+      {v.p.goal !== 'maintain' ? <WeightField label="Goal weight" kg={v.p.goalKg} imperial={v.p.tape === 'in'} onKg={goalKg => up({ goalKg })} /> : <span />}
       <fieldset className="col-span-2"><legend className="mb-1.5 text-[15px] font-medium">A normal week</legend><div className="grid gap-2">{ACTIVITY.map(([a, l, d]) => (
         <label key={a} className={cx('flex min-h-14 cursor-pointer items-center gap-3 rounded-ctl border-[1.5px] bg-tone px-4 py-2 has-focus-visible:outline-2', v.p.activity === a ? 'border-ink' : 'border-transparent')}><input type="radio" name="activity" className="size-5 accent-[var(--ink)]" checked={v.p.activity === a} onChange={() => up({ activity: a })} /><span><span className="block font-medium">{l}</span><span className="block text-sm text-soft">{d}</span></span></label>))}</div></fieldset>
     </div>

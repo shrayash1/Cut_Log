@@ -53,8 +53,8 @@ export function Health({ date, entries }: { date: string; entries: Entry[] }) {
     <section aria-labelledby="health" className="border-t border-line pt-4">
       <h2 id="health" className="text-xl">Apple Health</h2>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button kind="main" disabled={!entries.length} onClick={() => void send()}><Heart size={18} aria-hidden />Send to Health</Button>
-        <Button onClick={() => void importSteps()}><ClipboardPaste size={18} aria-hidden />Import steps</Button>
+        <Button kind="accent" className="whitespace-nowrap px-2" disabled={!entries.length} onClick={() => void send()}><Heart size={18} aria-hidden />Send to Health</Button>
+        <Button className="whitespace-nowrap px-2" onClick={() => void importSteps()}><ClipboardPaste size={18} aria-hidden />Import steps</Button>
       </div>
       {paste !== null && <form className="mt-2 flex gap-2" onSubmit={e => { e.preventDefault(); void take(paste).then(n => { if (!n) setNote(NO_STEPS) }) }}>
         <input className="field min-w-0 flex-1" aria-label="Steps from your shortcut" placeholder="Press and hold, then Paste" value={paste} onChange={e => setPaste(e.target.value)} /><Button type="submit" disabled={!paste}>Import</Button>

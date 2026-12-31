@@ -11,6 +11,7 @@ import { Count, cx, fmt, IconButton, Sheet, Title, toast } from '../ui/kit'
 import { DateDot, DayPlate, MEAL_NAME, NutrientRow } from '../ui/Plate'
 import { DayTiles } from './Day'
 import { Health } from './Health'
+import { ARTIFACT } from '../mode'
 import { platform } from '../platform'
 import { AddSheet, EntrySheet, log } from './entry'
 import { NutritionTable } from './food'
@@ -92,6 +93,8 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
           {sum.unknown > 0 && <p className="mt-4 text-center text-sm text-soft">{sum.unknown} {sum.unknown === 1 ? 'food has' : 'foods have'} no nutrition yet, so the real total is higher.</p>}
         </section>
         {below && <div className="mt-7 lg:mt-5">
+          {/* on the artifact these sit right under the ring, as on the first Cut Log */}
+          {ARTIFACT && <div className="mb-5"><Health key={date} date={date} entries={day} /></div>}
           <div className="mb-5 grid grid-cols-1 gap-3">{near && <ScoreRow date={date} entries={day} run={run} />}<QuickPanel date={date} entries={long ?? []} /><DayTiles date={date} /></div>
           {near && !day.length && before.length > 0 && <button type="button" onClick={() => void copyYesterday()} className="mb-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-full border border-dashed border-soft/50 px-5 text-left font-semibold">Copy the day before<span className="num text-lg">{fmt(sumEntries(before).kcal)} kcal</span></button>}
           <div ref={list}>{MEALS.map(m => {
@@ -108,7 +111,7 @@ export default function Today({ date, setDate }: { date: string; setDate: (d: st
               </section>
             )
           })}</div>
-          {platform.kind === 'web' && <Health key={date} date={date} entries={day} />}
+          {platform.kind === 'web' && !ARTIFACT && <Health key={date} date={date} entries={day} />}
         </div>}
       </div>
       {all && <Sheet title={`Nutrients, ${dayLabel(date).toLowerCase()}`} onClose={() => setAll(false)}>{day.length ? <NutritionTable items={day.flatMap(e => e.items)} /> : <p className="text-soft">Nothing logged yet.</p>}</Sheet>}

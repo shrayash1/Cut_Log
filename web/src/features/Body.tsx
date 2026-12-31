@@ -13,6 +13,8 @@ import { ApiError, explain } from '../services/backend'
 import { ConnectAi } from './AiSheet'
 import { forAI } from '../services/photo'
 import { BodyFigure, LABELS, type Spot } from '../ui/BodyFigure'
+import { INCH, inUnit, weightUnit } from '../core/units'
+import { UnitSwitch } from '../ui/units'
 import { Button, Chip, cx, Field, fmt, IconButton, Notice, Segments, Sheet, toast } from '../ui/kit'
 import { useTheme } from '../ui/theme'
 import { DEMO } from './food'
@@ -21,7 +23,7 @@ const NAMES: Record<Spot, [name: string, how: string]> = {
   waist: ['Waist', 'At your navel, tape level, after breathing out'], neck: ['Neck', 'Just below the Adam’s apple, sloping slightly down at the front'], hips: ['Hips', 'Around the widest part'], shoulders: ['Shoulders', 'Around both shoulders at the widest point, arms down'], chest: ['Chest', 'Around the fullest part, arms down'],
   arm: ['Upper arm', 'Halfway between shoulder and elbow, relaxed'], forearm: ['Forearm', 'At the widest point'], thigh: ['Thigh', 'Just below the crease of the hip'], calf: ['Calf', 'At the widest point'],
 }
-const ORDER = Object.keys(NAMES) as Spot[], INCH = 2.54
+const ORDER = Object.keys(NAMES) as Spot[]
 type Unit = 'cm' | 'in'
 const show = (cm: number, u: Unit) => fmt(u === 'cm' ? cm : cm / INCH, 1)
 const latest = (rows: Doc<'body'>[], k: Spot, before?: string) => rows.filter(r => r.girths[k] && (!before || r.date < before)).at(-1)
@@ -56,6 +58,7 @@ export default function Body() {
   return (
     <div className="lg:grid lg:grid-cols-[1fr_24rem] lg:items-start lg:gap-14">
       <section aria-label="Your measurements">
+        <div className="mb-3"><UnitSwitch imperial={unit === 'in'} onChange={tape => void put('profile', 'me', { ...p, tape })} /></div>
         <div className="relative mx-auto h-[34rem] max-w-md">
           <BodyFigure girths={now} sex={p.sex ?? 'male'} heightCm={p.heightCm} view={view} onTurn={setView} theme={theme} label={any ? `Figure shaped by your measurements: ${ORDER.filter(k => now[k]).map(k => `${NAMES[k][0]} ${show(now[k]!, unit)} ${unit}`).join(', ')}` : 'A figure with typical proportions'} />
           {LABELS.filter(l => now[l.spot]).map(l => { const last = latest(rows, l.spot)!, before = latest(rows, l.spot, last.date), d = before ? round1(last.girths[l.spot]! - before.girths[l.spot]!) : 0; return (
@@ -69,7 +72,7 @@ export default function Body() {
           <p className="font-display tight text-[clamp(2.8rem,13vw,4rem)] leading-[.92] font-bold tracking-tight">About {fmt(fat.est!.pct)}% body fat</p>
           <p className="mt-3 text-soft">Most likely between {fmt(fat.est!.low)} and {fmt(fat.est!.high)}%. Tape estimates can be a few points off, but the change over time is reliable if you measure the same way.</p>
           {first && first !== fat && <p className="mt-3 font-medium">{Math.abs(fat.est!.pct - first.est!.pct) < 0.3 ? 'No real change' : `${fat.est!.pct < first.est!.pct ? 'Down' : 'Up'} ${fmt(Math.abs(fat.est!.pct - first.est!.pct), 1)} points`} since {dayLabel(first.date)}</p>}
-          <dl className="mt-5 grid grid-cols-2 gap-3 border-y border-line py-4">{([['Fat', s.fatKg != null ? `${fmt(s.fatKg, 1)} kg` : '–'], ['Everything else', s.leanKg != null ? `${fmt(s.leanKg, 1)} kg` : '–']] as const).map(([k, v]) => <div key={k}><dd className="num text-2xl">{v}</dd><dt className="text-[13px] leading-tight text-soft">{k}</dt></div>)}</dl>
+          <dl className="mt-5 grid grid-cols-2 gap-3 border-y border-line py-4">{([['Fat', s.fatKg != null ? `${fmt(inUnit(s.fatKg, unit === 'in'), 1)} ${weightUnit(unit === 'in')}` : '–'], ['Everything else', s.leanKg != null ? `${fmt(inUnit(s.leanKg, unit === 'in'), 1)} ${weightUnit(unit === 'in')}` : '–']] as const).map(([k, v]) => <div key={k}><dd className="num text-2xl">{v}</dd><dt className="text-[13px] leading-tight text-soft">{k}</dt></div>)}</dl>
         </> : <><h2 className="text-3xl">{any ? 'Almost there' : 'See your shape change'}</h2><p className="mt-2 text-soft">{!p.sex || !p.heightCm ? 'Add your height and sex under Goal and body in your profile. The formula needs both.' : `Measure your waist and neck${p.sex === 'female' ? ' and hips' : ''} to get a body fat estimate. Everything else is optional.`}</p></>}
         {s.waistToHeight != null && <Range name="Waist to height" value={s.waistToHeight} range={RANGES.waistToHeight} note="Healthy is 0.4 to 0.49: your waist under half your height (NICE)." />}
         {kg && p.heightCm ? <Range name="BMI" value={kg / (p.heightCm / 100) ** 2} range={RANGES.bmi} note="WHO adult range is 18.5 to 24.9. For South Asian people, health risk tends to rise from 23. BMI can't tell muscle from fat." /> : null}

@@ -1,18 +1,20 @@
 /** Every day of the last month in one table, like the first Cut Log's History tab. */
+import { inUnit } from '../core/units'
 import { Fragment } from 'react'
 import { addDays, dayLabel, isoDate, parseDate } from '../core/dates'
 import { history } from '../core/report'
-import { useDays, useEntries, useTargets, useWeights } from '../data/hooks'
+import { useDays, useEntries, useTargets, useWeights, useProfile } from '../data/hooks'
 import { cx, fmt } from '../ui/kit'
 
 const SPAN = 30, short = (n: number) => (n >= 1000 ? `${fmt(n / 1000, 1)}k` : fmt(n)), or = (n: number | null, f: (n: number) => string = fmt) => (n == null ? '–' : f(n))
 const month = (d: string) => parseDate(d).toLocaleDateString(undefined, { month: 'long' }), dayName = (d: string) => { const x = dayLabel(d); return x === 'Today' ? x : `${parseDate(d).toLocaleDateString(undefined, { weekday: 'short' })} ${parseDate(d).getDate()}` }
 export function History({ onOpen }: { onOpen: (date: string) => void }) {
   const today = isoDate(), from = addDays(today, 1 - SPAN), entries = useEntries(from, today), days = useDays(from, today), weights = useWeights(), t = useTargets()
+  const imp = useProfile()?.tape === 'in'
   if (!entries || !days || !weights) return null
   const h = history(entries, weights, days, t, today, SPAN), a = h.average
   const cells = (d: { kg: number | null; kcal: number | null; carbs: number | null; fat: number | null; fiber: number | null; steps: number | null; protein: number | null; training?: 'gym' | 'rest' | null }, hit = false) => <>
-    <td>{or(d.kg, n => n.toFixed(1))}</td><td><span className={cx(hit && 'rounded-full bg-kcal/18 px-1.5 py-0.5 font-bold text-good')}>{or(d.protein)}</span></td><td>{or(d.kcal, n => String(Math.round(n)))}</td><td>{d.carbs == null ? '–' : `${fmt(d.carbs)}/${fmt(d.fat!)}`}</td><td>{or(d.fiber)}</td><td>{or(d.steps, short)}</td><td>{d.training && <i role="img" aria-label={d.training === 'gym' ? 'Gym' : 'Rest'} className={cx('inline-block size-2.5 rounded-full align-middle', d.training === 'gym' ? 'bg-kcal' : 'border-2 border-soft/60')} />}</td></>
+    <td>{or(d.kg, n => inUnit(n, imp).toFixed(1))}</td><td><span className={cx(hit && 'rounded-full bg-kcal/18 px-1.5 py-0.5 font-bold text-good')}>{or(d.protein)}</span></td><td>{or(d.kcal, n => String(Math.round(n)))}</td><td>{d.carbs == null ? '–' : `${fmt(d.carbs)}/${fmt(d.fat!)}`}</td><td>{or(d.fiber)}</td><td>{or(d.steps, short)}</td><td>{d.training && <i role="img" aria-label={d.training === 'gym' ? 'Gym' : 'Rest'} className={cx('inline-block size-2.5 rounded-full align-middle', d.training === 'gym' ? 'bg-kcal' : 'border-2 border-soft/60')} />}</td></>
   return (
     <section aria-labelledby="hist" className="mt-10 border-t border-line pt-6">
       <h2 id="hist" className="text-2xl">Last {SPAN} days</h2>
