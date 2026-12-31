@@ -38,8 +38,8 @@ jobs:
           supabase link --project-ref "$REF"
           supabase db push --remote="$REF" --password "$SUPABASE_DB_PASSWORD" --yes
           # https://localhost is where the Android app's own pages live
-          supabase secrets set --remote="$REF" GEMINI_API_KEY="$GEMINI_API_KEY" ALLOWED_ORIGINS=https://localhost SCANS_PER_DAY_GUEST=20 AI_MONTHLY_BUDGET_USD=30 >/dev/null
-          supabase functions deploy --remote="$REF"
+          supabase secrets set --yes --remote="$REF" GEMINI_API_KEY="$GEMINI_API_KEY" ALLOWED_ORIGINS=https://localhost SCANS_PER_DAY_GUEST=20 AI_MONTHLY_BUDGET_USD=30 >/dev/null
+          supabase functions deploy --yes --remote="$REF"
       - name: Guest accounts and the sign-in return address
         run: |
           source scripts/supabase-keys.sh
