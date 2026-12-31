@@ -45,7 +45,9 @@ jobs:
           # with a server set up, the app is built to use it; both values are public by design
           if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
             if keys=$(bash -c 'source scripts/supabase-keys.sh >&2 && echo "$URL $ANON"'); then
-              export VITE_SUPABASE_URL="${keys% *}" VITE_SUPABASE_ANON_KEY="${keys#* }" VITE_AUTH_PROVIDERS=""
+              export VITE_SUPABASE_URL="${keys% *}" VITE_SUPABASE_ANON_KEY="${keys#* }"
+              # the sign-in button appears only once the server has Google switched on
+              export VITE_AUTH_PROVIDERS=$(curl -fsS "$VITE_SUPABASE_URL/auth/v1/settings" -H "apikey: $VITE_SUPABASE_ANON_KEY" | jq -r 'if .external.google then "google" else "" end')
             else
               echo "::warning::Couldn't reach the server project: building without it"
             fi

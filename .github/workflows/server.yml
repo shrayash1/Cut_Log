@@ -22,6 +22,8 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -49,6 +51,14 @@ jobs:
           list=$(printf '%s,com.cutlog.preview://auth,com.cutlog.app://auth' "$now" | tr ',' '\n' | grep . | sort -u | paste -sd,)
           curl -fsS -o /dev/null -X PATCH "${auth[@]}" -H 'Content-Type: application/json' "$api" \
             -d "$(jq -n --arg l "$list" '{external_anonymous_users_enabled: true, security_manual_linking_enabled: true, uri_allow_list: $l}')"
+      - name: Google sign-in
+        run: |
+          [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ] || { echo "::notice::Google sign-in is off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are saved"; exit 0; }
+          source scripts/supabase-keys.sh
+          jq -n '{external_google_enabled: true, external_google_client_id: env.GOOGLE_CLIENT_ID, external_google_secret: env.GOOGLE_CLIENT_SECRET}' |
+            curl -fsS -o /dev/null -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @- "https://api.supabase.com/v1/projects/$REF/config/auth"
+          echo "Google sign-in is on"
+
       - name: Try one question to Gemini
         run: |
           source scripts/supabase-keys.sh
