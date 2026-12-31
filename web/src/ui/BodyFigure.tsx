@@ -1,4 +1,4 @@
-/** A wireframe figure built from tape measurements: change a number and the shape follows. Drag to turn it. */
+/** A sculpted figure built from tape measurements: change a number and the shape follows. Drag to turn it. */
 import { useEffect, useRef } from 'react'
 import type { Girths } from '../core/body'
 import type { Sex } from '../core/types'
@@ -13,10 +13,16 @@ const TYPICAL: Record<Sex, Required<Girths> & { h: number }> = {
 }
 /** Half-width of an ellipse from the length around it, for a given depth-to-width ratio (Ramanujan). */
 const half = (around: number, k: number) => around / (Math.PI * (3 * (1 + k) - Math.sqrt((3 + k) * (1 + 3 * k))))
-const mix = (a: number, b: number, t: number) => a + (b - a) * t, ease = (t: number) => t * t * (3 - 2 * t)
-/** Fills in rings between the measured ones. */
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** Fills in rings between the measured ones, on a curve that passes through them without creases. */
 function smooth(keys: Ring[], n: number): Ring[] {
-  return Array.from({ length: n }, (_, i) => { const at = (i / (n - 1)) * (keys.length - 1), j = Math.min(keys.length - 2, Math.floor(at)), t = ease(at - j), a = keys[j]!, b = keys[j + 1]!, line = at - j; return { c: [mix(a.c[0], b.c[0], line), mix(a.c[1], b.c[1], line), mix(a.c[2], b.c[2], line)], rx: mix(a.rx, b.rx, t), rz: mix(a.rz, b.rz, t) } })
+  return Array.from({ length: n }, (_, i) => {
+    const at = (i / (n - 1)) * (keys.length - 1), j = Math.min(keys.length - 2, Math.floor(at)), t = at - j
+    const k = (d: number) => keys[Math.max(0, Math.min(keys.length - 1, j + d))]!
+    // Catmull-Rom through the four keys around this point
+    const f = (v: (r: Ring) => number) => { const a = v(k(-1)), b = v(k(0)), c = v(k(1)), d = v(k(2)); return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))) }
+    return { c: [f(r => r.c[0]), f(r => r.c[1]), f(r => r.c[2])], rx: Math.max(0.2, f(r => r.rx)), rz: Math.max(0.2, f(r => r.rz)) }
+  })
 }
 export function buildBody(g: Girths, sex: Sex, heightCm = TYPICAL[sex].h) {
   const typ = TYPICAL[sex], H = heightCm, s = H / typ.h, build = Math.sqrt((g.waist ?? typ.waist * s) / (typ.waist * s)), v = (k: Spot) => g[k] ?? typ[k] * s * (k === 'waist' ? 1 : build), y = (f: number) => f * H
@@ -34,8 +40,31 @@ export function buildBody(g: Girths, sex: Sex, heightCm = TYPICAL[sex].h) {
     neck: front(at(torso, 0.868)), shoulders: front(at(arms[0]!, 0.795), -0.3), chest: front(at(torso, 0.725), -0.45), waist: front(at(torso, 0.62), 0.05), hips: front(at(torso, 0.525), 0.3),
     arm: front(at(arms[0]!, 0.69)), forearm: front(at(arms[1]!, 0.595)), thigh: front(at(legs[0]!, 0.43)), calf: front(at(legs[1]!, 0.21)),
   }
-  return { parts: [torso, head, ...arms, ...legs].map((rings, i) => ({ rings, seg: i < 2 ? 30 : 18 })), spots, H, wide: hang + out * 0.46 + wrist }
+  return { parts: [torso, head, ...arms, ...legs].map((rings, i) => ({ rings, seg: i < 2 ? 48 : 30 })), spots, H, wide: hang + out * 0.46 + wrist }
 }
+/** One light from the upper left, in front: how bright a piece is, and how much it glints. Both 0 to 1. */
+const LIGHT: V = [-0.48, 0.5, 0.72]
+export function shade([x, y, z]: V) {
+  const d = Math.max(0, x * LIGHT[0] + y * LIGHT[1] + z * LIGHT[2])
+  return { lit: 0.22 + 0.78 * d, glint: d ** 24 }
+}
+/** A corner on screen: position, depth (larger is nearer) and colour. */
+export interface Dot { x: number; y: number; z: number; rgb: V }
+/** Fills a triangle pixel by pixel, keeping the nearest, with the colour blended between its corners. */
+export function triangle(px: Uint8ClampedArray, depth: Float32Array, w: number, h: number, a: Dot, b: Dot, c: Dot) {
+  const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y); if (!area) return
+  const x1 = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x))), y1 = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y, c.y)))
+  for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))); y <= y1; y++) for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))); x <= x1; x++) {
+    const sx = x + 0.5, sy = y + 0.5
+    const u = ((b.x - sx) * (c.y - sy) - (c.x - sx) * (b.y - sy)) / area, v = ((c.x - sx) * (a.y - sy) - (a.x - sx) * (c.y - sy)) / area, t = 1 - u - v
+    if (u < -1e-4 || v < -1e-4 || t < -1e-4) continue
+    const i = y * w + x, z = u * a.z + v * b.z + t * c.z; if (z <= depth[i]!) continue
+    depth[i] = z
+    for (let k = 0; k < 3; k++) px[i * 4 + k] = u * a.rgb[k]! + v * b.rgb[k]! + t * c.rgb[k]!
+    px[i * 4 + 3] = 255
+  }
+}
+const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as V
 interface Label { spot: Spot; side: 'l' | 'r'; row: number }
 /** Where each number sits beside the figure, as a share of its height. */
 export const LABELS: Label[] = [{ spot: 'shoulders', side: 'l', row: 0.12 }, { spot: 'chest', side: 'l', row: 0.27 }, { spot: 'arm', side: 'l', row: 0.42 }, { spot: 'thigh', side: 'l', row: 0.6 }, { spot: 'neck', side: 'r', row: 0.07 }, { spot: 'waist', side: 'r', row: 0.23 }, { spot: 'forearm', side: 'r', row: 0.38 }, { spot: 'hips', side: 'r', row: 0.53 }, { spot: 'calf', side: 'r', row: 0.74 }]
@@ -43,27 +72,35 @@ export const LABELS: Label[] = [{ spot: 'shoulders', side: 'l', row: 0.12 }, { s
 export function BodyFigure({ girths, sex, heightCm, view, onTurn, label, theme }: { girths: Girths; sex: Sex; heightCm?: number; view: number; onTurn: (rad: number) => void; label: string; theme: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), now = useRef(view), drag = useRef<{ x: number; from: number } | null>(null)
   useEffect(() => {
-    const c = canvas.current!, body = buildBody(girths, sex, heightCm), css = getComputedStyle(document.documentElement), color = (k: string) => css.getPropertyValue(k).trim(), mesh = color('--kcal'), ground = color('--ground'), ink = color('--soft'), dark = document.documentElement.dataset.theme !== 'light'
+    const c = canvas.current!, body = buildBody(girths, sex, heightCm), css = getComputedStyle(document.documentElement), color = (k: string) => css.getPropertyValue(k).trim(), skin = rgb(color('--kcal')), ink = color('--soft'), dark = document.documentElement.dataset.theme !== 'light'
+    // the shadow side stays the same teal, only deeper, so it reads as one solid thing
+    const deep = skin.map(v => v * (dark ? 0.16 : 0.34)) as V
     let id = 0
     const draw = (turn: number) => {
       const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1); if (!w || !h) return
-      if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr }
+      if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr) }
       const x = c.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h)
       const k = Math.min((h - 16) / body.H, (w * 0.56) / (body.wide * 2)), sin = Math.sin(turn), cos = Math.cos(turn), top = (h - body.H * k) / 2, tilt = 0.05
       const p = ([a, b, z]: V): V => { const rx = a * cos + z * sin, rz = -a * sin + z * cos; return [w / 2 + rx * k, top + (body.H - b) * k + rz * k * tilt, rz] }
-      const quads: { z: number; pts: V[]; face: number }[] = []
-      for (const { rings, seg } of body.parts) for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) {
-        const at = (r: Ring, q: number): V => { const t = (q / seg) * Math.PI * 2; return [r.c[0] + Math.cos(t) * r.rx, r.c[1], r.c[2] + Math.sin(t) * r.rz] }, m = ((j + 0.5) / seg) * Math.PI * 2, a = rings[i]!
-        // how squarely this piece faces the viewer: 1 straight on, 0 at the edge, below 0 behind
-        const nx = Math.cos(m) / a.rx, nz = Math.sin(m) / a.rz, face = (-nx * sin + nz * cos) / Math.hypot(nx, nz); if (face < -0.02) continue
-        const pts = [p(at(a, j)), p(at(a, j + 1)), p(at(rings[i + 1]!, j + 1)), p(at(rings[i + 1]!, j))]; quads.push({ z: (pts[0]![2] + pts[2]![2]) / 2, pts, face })
+      const W = c.width, Ht = c.height, img = x.createImageData(W, Ht), depth = new Float32Array(W * Ht).fill(-Infinity)
+      for (const { rings, seg } of body.parts) {
+        const dots = rings.map((r, i) => Array.from({ length: seg }, (_, q): Dot => {
+          const t = (q / seg) * Math.PI * 2
+          // which way the surface faces here: outward around the ring, leaning as the body narrows or widens
+          let nx = Math.cos(t) / r.rx, nz = Math.sin(t) / r.rz; const n = Math.hypot(nx, nz); nx /= n; nz /= n
+          const lo = rings[Math.max(0, i - 1)]!, hi = rings[Math.min(rings.length - 1, i + 1)]!, out = (o: Ring) => (o.c[0] + Math.cos(t) * o.rx) * nx + (o.c[2] + Math.sin(t) * o.rz) * nz
+          const ny = Math.max(-2.5, Math.min(2.5, -(out(hi) - out(lo)) / (hi.c[1] - lo.c[1] || 1e-3))), len = Math.hypot(1, ny)
+          const normal: V = [(nx * cos + nz * sin) / len, ny / len, (-nx * sin + nz * cos) / len]
+          const { lit, glint } = shade(normal), rim = (1 - Math.max(0, normal[2])) ** 3 * 0.35
+          const [sx, sy, sz] = p([r.c[0] + Math.cos(t) * r.rx, r.c[1], r.c[2] + Math.sin(t) * r.rz])
+          return { x: sx * dpr, y: sy * dpr, z: sz, rgb: skin.map((v, k) => mix(mix(deep[k]!, v, Math.min(1, lit + rim)), 255, glint * 0.3)) as V }
+        }))
+        for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) {
+          const a = dots[i]![j]!, b = dots[i]![(j + 1) % seg]!, d = dots[i + 1]![j]!, e = dots[i + 1]![(j + 1) % seg]!
+          triangle(img.data, depth, W, Ht, a, b, e); triangle(img.data, depth, W, Ht, a, e, d)
+        }
       }
-      quads.sort((a, b) => a.z - b.z); x.lineJoin = 'round'
-      for (const { pts, face } of quads) {
-        x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.closePath()
-        x.globalAlpha = 1; x.fillStyle = ground; x.fill(); const edge = (1 - face) ** 1.6
-        x.globalAlpha = 0.05 + edge * (dark ? 0.3 : 0.2); x.fillStyle = mesh; x.fill(); x.globalAlpha = (dark ? 0.24 : 0.34) + edge * 0.66; x.strokeStyle = mesh; x.lineWidth = 0.6 + edge * 0.5; x.stroke()
-      }
+      x.globalAlpha = 1; x.putImageData(img, 0, 0)
       // the leader lines only make sense from the front
       const show = Math.max(0, (cos - 0.75) / 0.25); if (show > 0) for (const l of LABELS) if (girths[l.spot]) {
         const [sx, sy] = p(body.spots[l.spot]), y = l.row * h + 30, left = l.side === 'l', edge = left ? w * 0.2 : w * 0.8
