@@ -42,3 +42,4 @@ Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
 ## Android preview
 - `.github/workflows/android-preview.yml` builds `web/` as "Cut Log New" (`com.cutlog.preview`), beside the old app, to release `apk-preview`. Waiting for the owner to test it.
 - Server: `.github/workflows/server.yml` sets up the owner's Supabase project from `web/supabase` (secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `GEMINI_API_KEY`). The preview APK reads the public URL and key at build time. Google sign-in is not configured yet (`VITE_AUTH_PROVIDERS` is empty).
+- Server is live and answered a test question (31 Dec 2026). `ANDROID_KEYSTORE_B64` is not set, so no APK can install over an earlier one.
