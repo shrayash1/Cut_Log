@@ -24,9 +24,12 @@ type Phase = { at: 'aim' } | { at: 'working'; found: Seen[] } | { at: 'review'; 
 const Corners = () => <>{['top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-3xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-3xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-3xl'].map(c => <i key={c} aria-hidden className={cx('absolute size-11 border-white', c)} />)}</>
 
 /** The camera is already open on this screen, so one tap takes the photo. If it can't open, the shutter uses the phone's camera app. */
+const CAMERA = 'cutlog.camera'
+/** In the artifact the camera may only be asked for from a tap; once it has worked, it opens by itself. */
+const remember = (yes?: boolean) => { try { if (yes === undefined) return localStorage.getItem(CAMERA) === '1'; if (yes) localStorage.setItem(CAMERA, '1'); else localStorage.removeItem(CAMERA) } catch { /* storage blocked */ } return false }
 function useLiveCamera(active: boolean) {
-  const video = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false), [want, setWant] = useState(true)
-  const can = !DEMO && !ARTIFACT && !!navigator.mediaDevices?.getUserMedia
+  const video = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false), [want, setWant] = useState(() => !ARTIFACT || remember()), [blocked, setBlocked] = useState(false)
+  const can = !DEMO && !!navigator.mediaDevices?.getUserMedia
   useEffect(() => {
     if (!can || !want || !active) return
     let stream: MediaStream | undefined, gone = false
@@ -34,12 +37,12 @@ function useLiveCamera(active: boolean) {
       if (gone) { s.getTracks().forEach(t => t.stop()); return }
       stream = s
       // ready only once there is a picture to take
-      const v = video.current; if (v) { v.onloadeddata = () => setOn(true); v.srcObject = s; void v.play().catch(() => {}) }
-    }).catch(() => setWant(false))
+      const v = video.current; if (v) { v.onloadeddata = () => { setOn(true); if (ARTIFACT) remember(true) }; v.srcObject = s; void v.play().catch(() => {}) }
+    }).catch(() => { setWant(false); if (ARTIFACT) { remember(false); setBlocked(true) } })
     return () => { gone = true; stream?.getTracks().forEach(t => t.stop()); setOn(false) }
   }, [can, want, active])
   const grab = () => new Promise<Blob | null>(r => { const v = video.current!, c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d')!.drawImage(v, 0, 0); c.toBlob(r, 'image/jpeg', 0.9) })
-  return { video, on, can, start: () => setWant(true), grab }
+  return { video, on, can, blocked, start: () => setWant(true), grab }
 }
 export default function Scan({ date, done }: { date: string; done: () => void }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null), [phase, setPhase] = useState<Phase>({ at: 'aim' }), run = useRef(0)
@@ -79,7 +82,8 @@ export default function Scan({ date, done }: { date: string; done: () => void })
         <div className="pointer-events-none absolute inset-7"><Corners />{working && <i aria-hidden className="sweep absolute inset-x-2 h-1 rounded-full bg-accent" />}</div>
         {!photo && !cam.on && (
           <div className="absolute inset-0 grid place-content-center gap-1 px-14 text-center"><p className="font-display tight text-2xl font-bold text-balance">Whole plate, from above</p><p className="text-white/80">A fork or spoon in the frame helps judge the size.</p>
-            {cam.can && <button type="button" onClick={cam.start} className="mx-auto mt-4 min-h-11 rounded-full bg-white/15 px-5 font-semibold">Turn on camera</button>}</div>
+            {cam.blocked && <p role="status" className="mt-3 text-sm text-white/80">No live view here (the Claude app doesn't allow it). Tap the orange button to use your camera.</p>}
+            {cam.can && !cam.blocked && <button type="button" onClick={cam.start} className="mx-auto mt-4 min-h-11 rounded-full bg-white/15 px-5 font-semibold">Turn on camera</button>}</div>
         )}
         {working && <Found found={phase.found} />}
       </div>

@@ -9,7 +9,7 @@ Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
 - The database keeps the old shape, so the old page can be restored from version history, and the Health sync chat and food-photo skill still work. New-app extras sit under `app` keys.
 - Nothing is written before the real diary has loaded, only changed fields are written, and photos stay on the device.
 - Checked against a private backup of the real diary: opening it writes nothing and the totals match.
-- The artifact page has no network: no live camera (use the file picker), no Gemini, no server calls.
+- The artifact page has no network: no Gemini, no server calls. The live camera uses the declared `camera` capability: it works on claude.ai in a browser, not in the Claude mobile app, where the shutter opens the phone's camera.
 - Publishing: slug `592d8373-8211-4bcb-997f-5ceb699bec5f`, check the live version first, replace the files, leave capabilities alone. Build with `npm run build:artifact`, which lists the files (add `icon-192.png`). After updating, read the live `index.html`: if the host wrapped it in a base `<style>` (white page, 14px font), delete that style with `edit_version`.
 
 ## AI
