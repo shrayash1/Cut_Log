@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - name: Check the secrets
         run: |
           for n in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD GEMINI_API_KEY; do
@@ -36,10 +36,10 @@ jobs:
         run: |
           source scripts/supabase-keys.sh
           supabase link --project-ref "$REF"
-          supabase db push --yes
+          supabase db push --remote="$REF" --password "$SUPABASE_DB_PASSWORD" --yes
           # https://localhost is where the Android app's own pages live
-          supabase secrets set --project-ref "$REF" GEMINI_API_KEY="$GEMINI_API_KEY" ALLOWED_ORIGINS=https://localhost SCANS_PER_DAY_GUEST=20 AI_MONTHLY_BUDGET_USD=30 >/dev/null
-          supabase functions deploy --project-ref "$REF"
+          supabase secrets set --remote="$REF" GEMINI_API_KEY="$GEMINI_API_KEY" ALLOWED_ORIGINS=https://localhost SCANS_PER_DAY_GUEST=20 AI_MONTHLY_BUDGET_USD=30 >/dev/null
+          supabase functions deploy --remote="$REF"
       - name: Guest accounts and the sign-in return address
         run: |
           source scripts/supabase-keys.sh
