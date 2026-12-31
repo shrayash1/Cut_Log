@@ -18,7 +18,7 @@ Read this and `CLAUDE.md` first in a new chat. Last updated 30 December 2026.
 
 ## Decisions
 - Tab bar: liquid blob, chosen by the owner from three animations. The centre scan button becomes the shutter.
-- Body figure: MakeHuman's CC0 human, morphed by tape measurements (`scripts/body-model.py` rebuilds `ui/bodyModel.json`), a solid, matte mannequin in shorts (and a top) with a blank face; the owner found the glowing version ghostly. Range bars with a "You" marker (after their Nixtio reference) use only published ranges: NICE waist-to-height, WHO BMI.
+- Body figure: MakeHuman's CC0 human, morphed by tape measurements (`scripts/body-model.py` rebuilds `ui/bodyModel.json`), glowing teal after the owner's Rejuva reference. Range bars with a "You" marker (after their Nixtio reference) use only published ranges: NICE waist-to-height, WHO BMI.
 
 ## Still open
 - Sharing ("Cut_Log Circle") and fuller smart reminders; flying mascot; live accounts and Google sign-in; web hosting (ask first); web push; security review; setup docs and `.env.example`; Android preview build.

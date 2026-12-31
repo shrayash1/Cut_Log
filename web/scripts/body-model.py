@@ -31,33 +31,6 @@ shapes = {
     'male': shape(people('male') + [(u.format('male', 'average'), .3), (u.format('male', 'max'), .7), ('torso/torso-muscle-pectoral-incr', .5), ('torso/torso-vshape-incr', .35)]),
     'female': shape(people('female') + [(u.format('female', 'average'), .7), (u.format('female', 'max'), .3)]),
 }
-skin = json.load(open(data + '/rigs/default_weights.mhw'))['weights']
-def follows(pattern):
-    out = [0.0] * N
-    for bone, ws in skin.items():
-        if re.match(pattern, bone):
-            for i, w in ws:
-                if i < N: out[i] += w
-    return [min(1.0, w) for w in out]
-near = [set() for _ in range(N)]
-for f in faces:
-    for a, b in zip(f, f[1:] + f[:1]): near[a].add(b); near[b].add(a)
-def smooth(v, weight, times):
-    for _ in range(times):
-        v = [p if not weight[i] else [p[k] + weight[i] * .6 * (sum(v[j][k] for j in near[i]) / len(near[i]) - p[k]) for k in range(3)] for i, p in enumerate(v)]
-    return v
-# a mannequin's blank face and plain chest: eye sockets and a mouth read as a ghost on a small screen
-head = follows(r'(head|jaw|eye|orbicularis|oculi|levator|oris|risorius|temporalis|tongue|special)')
-ids = [i for i in range(N) if head[i] > .5]
-nipples = set().union(*[set(target(f'breast/{n}')) for n in ('nipple-size-incr', 'nipple-point-incr')])
-for k in shapes:
-    v = shapes[k]
-    before = [max(v[i][a] for i in ids) - min(v[i][a] for i in ids) for a in range(3)]
-    v = smooth(v, head, 60)
-    mid = [sum(v[i][a] for i in ids) / len(ids) for a in range(3)]
-    grow = [before[a] / (max(v[i][a] for i in ids) - min(v[i][a] for i in ids)) for a in range(3)]
-    for i in ids: v[i] = [mid[a] + (v[i][a] - mid[a]) * (1 + (grow[a] - 1) * head[i]) for a in range(3)]
-    shapes[k] = smooth(v, [1.0 if i in nipples else 0 for i in range(N)], 25)
 b64 = lambda fmt, xs: base64.b64encode(struct.pack(f'<{len(xs)}{fmt}', *xs)).decode()
 sparse = lambda t: {'i': b64('H', list(t)), 'd': b64('h', [round(x * 1000) for d in t.values() for x in d])}
 src = open(root + '/plugins/0_modeling_a_measurement.py').read()
@@ -86,20 +59,14 @@ def weight(sex, kind):
     return sparse(add(b, {i: [-x for x in d] for i, d in a.items()}))
 body = {sex: {'more': weight(sex, 'max'), 'less': weight(sex, 'min')} for sex in shapes}
 # how much each vertex follows the arm, from the rig, so the arms can be lowered to hang by the sides
-arm = follows(r'(upperarm|lowerarm|wrist|finger|metacarpal)')
-height = lambda ids: sum(shapes['male'][i][1] for i in ids) / len(ids)
-hip, thigh = height(spots['hips']['ring']), height(spots['thigh']['ring'])
-# how far inside the clothes each vertex is (negative: outside), in mm, so their hems come out straight:
-# shorts for both, and a sports top as well for the female figure
-def clothes(sex):
-    v = shapes[sex]
-    height = lambda spot: sum(v[i][1] for i in spots[spot]['ring']) / len(spots[spot]['ring'])
-    hip, thigh, chest, waist = (height(x) for x in ('hips', 'thigh', 'chest', 'waist'))
-    bands = [(thigh - .1 * (hip - thigh), hip + .35 * (hip - thigh))]
-    if sex == 'female': bands.append((chest - .42 * (chest - waist), chest + .42 * (chest - waist)))
-    return [-1000 if arm[i] >= .2 else max(-1000, round(1000 * max(min(v[i][1] - lo, hi - v[i][1]) for lo, hi in bands))) for i in range(N)]
+skin = json.load(open(data + '/rigs/default_weights.mhw'))['weights']
+arm = [0.0] * N
+for bone, ws in skin.items():
+    if re.match(r'(upperarm|lowerarm|wrist|finger|metacarpal)', bone):
+        for i, w in ws:
+            if i < N: arm[i] += w
 tris = [i for f in faces for i in (f[0], f[1], f[2], f[0], f[2], f[3])]
-out = {'tris': b64('H', tris), 'shapes': {k: b64('h', [round(x * 1000) for p in v for x in p]) for k, v in shapes.items()}, 'weight': body, 'spots': spots, 'arm': b64('B', [round(a * 255) for a in arm]), 'clothes': {sex: b64('h', clothes(sex)) for sex in shapes}}
+out = {'tris': b64('H', tris), 'shapes': {k: b64('h', [round(x * 1000) for p in v for x in p]) for k, v in shapes.items()}, 'weight': body, 'spots': spots, 'arm': b64('B', [round(min(1, a) * 255) for a in arm])}
 json.dump(out, open('src/ui/bodyModel.json', 'w'), separators=(',', ':'))
 for k, v in shapes.items():
     ys = [p[1] for p in v]; print(k, 'height dm', round(max(ys) - min(ys), 2))

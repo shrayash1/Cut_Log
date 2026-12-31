@@ -4,7 +4,7 @@ import type { Sex } from '../core/types'
 
 export type Spot = keyof Girths
 interface Sparse { i: string; d: string }
-export interface Model { arm: string; clothes: Record<Sex, string>; tris: string; shapes: Record<Sex, string>; weight: Record<Sex, { more: Sparse; less: Sparse }>; spots: Record<string, { ring: number[]; at: number; incr: Sparse; decr: Sparse }> }
+export interface Model { arm: string; tris: string; shapes: Record<Sex, string>; weight: Record<Sex, { more: Sparse; less: Sparse }>; spots: Record<string, { ring: number[]; at: number; incr: Sparse; decr: Sparse }> }
 const bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer
 export const indices = (s: string) => new Uint16Array(bytes(s))
 const units = (s: string) => Float32Array.from(new Int16Array(bytes(s)), v => v / 1000)
@@ -76,25 +76,5 @@ export function normals(pos: Float32Array, tris: Uint16Array) {
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
     for (const i of [a, b, c]) { out[i]! += x; out[i + 1]! += y; out[i + 2]! += z }
   }
-  return out
-}
-/** Per vertex: how much it stands out from its neighbours (brighter) or sits in a fold (darker), and how far inside the shorts it is.
-    This is what lets the muscles read. */
-export function paint(pos: Float32Array, nor: Float32Array, tris: Uint16Array, shorts: string) {
-  const n = pos.length / 3, sum = new Float32Array(n * 3), count = new Uint16Array(n), cloth = units(shorts), out = new Float32Array(n * 2)
-  for (let t = 0; t < tris.length; t += 3) for (let e = 0; e < 3; e++) {
-    const a = tris[t + e]!, b = tris[t + ((e + 1) % 3)]!
-    for (let k = 0; k < 3; k++) { sum[a * 3 + k]! += pos[b * 3 + k]!; sum[b * 3 + k]! += pos[a * 3 + k]! }
-    count[a]!++; count[b]!++
-  }
-  let bulge = new Float32Array(n)
-  for (let i = 0; i < n; i++) if (count[i]) { const l = Math.hypot(nor[i * 3]!, nor[i * 3 + 1]!, nor[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) bulge[i]! += ((pos[i * 3 + k]! - sum[i * 3 + k]! / count[i]!) * nor[i * 3 + k]!) / l }
-  // spread it a little, so it follows muscles rather than single points
-  for (let pass = 0; pass < 3; pass++) {
-    const next = bulge.slice(), seen = new Uint16Array(n).fill(1)
-    for (let t = 0; t < tris.length; t += 3) for (let e = 0; e < 3; e++) { const a = tris[t + e]!, b = tris[t + ((e + 1) % 3)]!; next[a]! += bulge[b]!; seen[a]!++ }
-    bulge = next.map((v, i) => v / seen[i]!)
-  }
-  for (let i = 0; i < n; i++) { out[i * 2] = Math.max(0.6, Math.min(1.3, 1 + bulge[i]! * 34)); out[i * 2 + 1] = cloth[i]! }
   return out
 }
