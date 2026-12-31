@@ -9,3 +9,4 @@ dist-demo/
 *.p12
 test-results/
 dist-artifact/
+android/
