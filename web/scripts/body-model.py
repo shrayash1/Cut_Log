@@ -58,15 +58,37 @@ def weight(sex, kind):
     a, b = (target(f'macrodetails/universal-{sex}-young-averagemuscle-{w}weight') for w in ('average', kind))
     return sparse(add(b, {i: [-x for x in d] for i, d in a.items()}))
 body = {sex: {'more': weight(sex, 'max'), 'less': weight(sex, 'min')} for sex in shapes}
-# how much each vertex follows the arm, from the rig, so the arms can be lowered to hang by the sides
 skin = json.load(open(data + '/rigs/default_weights.mhw'))['weights']
-arm = [0.0] * N
-for bone, ws in skin.items():
-    if re.match(r'(upperarm|lowerarm|wrist|finger|metacarpal)', bone):
-        for i, w in ws:
-            if i < N: arm[i] += w
+def follows(pattern):
+    out = [0.0] * N
+    for bone, ws in skin.items():
+        if re.match(pattern, bone):
+            for i, w in ws:
+                if i < N: out[i] += w
+    return [min(1.0, w) for w in out]
+near = [set() for _ in range(N)]
+for f in faces:
+    for a, b in zip(f, f[1:] + f[:1]): near[a].add(b); near[b].add(a)
+def smooth(v, weight, times):
+    for _ in range(times):
+        v = [p if not weight[i] else [p[k] + weight[i] * .6 * (sum(v[j][k] for j in near[i]) / len(near[i]) - p[k]) for k in range(3)] for i, p in enumerate(v)]
+    return v
+# no face and a plain chest: the head is smoothed, then grown back to its own size
+head = follows(r'(head|jaw|eye|orbicularis|oculi|levator|oris|risorius|temporalis|tongue|special)')
+ids = [i for i in range(N) if head[i] > .5]
+nipples = set().union(*[set(target(f'breast/{n}')) for n in ('nipple-size-incr', 'nipple-point-incr')])
+for k in shapes:
+    v = shapes[k]
+    size = [max(v[i][a] for i in ids) - min(v[i][a] for i in ids) for a in range(3)]
+    v = smooth(v, head, 70)
+    mid = [sum(v[i][a] for i in ids) / len(ids) for a in range(3)]
+    grow = [size[a] / (max(v[i][a] for i in ids) - min(v[i][a] for i in ids)) for a in range(3)]
+    for i in ids: v[i] = [mid[a] + (v[i][a] - mid[a]) * (1 + (grow[a] - 1) * head[i]) for a in range(3)]
+    shapes[k] = smooth(v, [1.0 if i in nipples else 0 for i in range(N)], 25)
+# how much each vertex follows the arm, from the rig, so the arms can be lowered to hang by the sides
+arm = follows(r'(upperarm|lowerarm|wrist|finger|metacarpal)')
 tris = [i for f in faces for i in (f[0], f[1], f[2], f[0], f[2], f[3])]
-out = {'tris': b64('H', tris), 'shapes': {k: b64('h', [round(x * 1000) for p in v for x in p]) for k, v in shapes.items()}, 'weight': body, 'spots': spots, 'arm': b64('B', [round(min(1, a) * 255) for a in arm])}
+out = {'tris': b64('H', tris), 'shapes': {k: b64('h', [round(x * 1000) for p in v for x in p]) for k, v in shapes.items()}, 'weight': body, 'spots': spots, 'arm': b64('B', [round(a * 255) for a in arm])}
 json.dump(out, open('src/ui/bodyModel.json', 'w'), separators=(',', ':'))
 for k, v in shapes.items():
     ys = [p[1] for p in v]; print(k, 'height dm', round(max(ys) - min(ys), 2))

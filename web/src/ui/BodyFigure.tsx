@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Girths } from '../core/body'
 import type { Sex } from '../core/types'
 import { painter } from './bodyGl'
-import { extent, indices, normals, shapeBody, type Model, type Spot } from './bodyShape'
+import { extent, indices, normals, shapeBody, units, type Model, type Spot } from './bodyShape'
 
 export type { Spot }
 interface Label { spot: Spot; side: 'l' | 'r'; row: number }
@@ -18,9 +18,9 @@ export function BodyFigure({ girths, sex, heightCm, view, onTurn, label, theme }
   const shape = JSON.stringify(girths)
   useEffect(() => {
     if (!model) return
-    const c = canvas.current!, css = getComputedStyle(document.documentElement), color = (k: string) => css.getPropertyValue(k).trim()
+    const c = canvas.current!
     const tris = indices(model.tris), pos = shapeBody(model, JSON.parse(shape) as Girths, sex, heightCm), { low, high, wide } = extent(pos)
-    const teal = [1, 3, 5].map(i => parseInt(color('--kcal').slice(i, i + 2), 16) / 255), body = painter(tris, teal)
+    const body = painter(tris, units(model.shapes.male), sex === 'female' ? 0.7 : 1)
     body?.set(pos, normals(pos, tris))
     let id = 0
     const draw = (turn: number) => {
@@ -28,11 +28,13 @@ export function BodyFigure({ girths, sex, heightCm, view, onTurn, label, theme }
       if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr) }
       const x = c.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); if (!body) return
       const k = Math.min((h - 24) / (high - low), (w * 0.9) / (wide * 2)), mid = (low + high) / 2, sin = Math.sin(turn), cos = Math.cos(turn)
-      body.draw(c.width, c.height, turn, k * dpr, mid); x.drawImage(body.canvas, 0, 0, w, h)
+      body.draw(c.width, c.height, turn, k * dpr, mid)
+      // a soft glow around the outline
+      x.shadowColor = 'rgba(60, 190, 220, .55)'; x.shadowBlur = 16 * dpr; x.drawImage(body.canvas, 0, 0, w, h); x.shadowBlur = 0
       // the leader lines only make sense from the front
       const show = Math.max(0, (cos - 0.75) / 0.25); if (show > 0) for (const l of LABELS) if (girths[l.spot]) {
-        const i = model.spots[l.spot]!.at * 3, sx = w / 2 + (pos[i]! * cos + pos[i + 2]! * sin) * k, sy = h / 2 - (pos[i + 1]! - mid) * k, y = l.row * h + 30, left = l.side === 'l', edge = left ? w * 0.2 : w * 0.8
-        x.globalAlpha = show * 0.7; x.strokeStyle = color('--soft'); x.lineWidth = 1; x.beginPath(); x.moveTo(left ? 0 : w, y); x.lineTo(edge, y); x.lineTo(sx, sy); x.stroke(); x.globalAlpha = show; x.fillStyle = color('--ink'); x.beginPath(); x.arc(sx, sy, 3, 0, 7); x.fill()
+        const i = model.spots[l.spot]!.at * 3, sx = w / 2 + (pos[i]! * cos + pos[i + 2]! * sin) * k, sy = h / 2 - (pos[i + 1]! - mid) * k, y = l.row * h + 22, left = l.side === 'l', edge = left ? w * 0.2 : w * 0.8
+        x.globalAlpha = show * 0.7; x.strokeStyle = 'rgba(190, 235, 245, .8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(left ? 0 : w, y); x.lineTo(edge, y); x.lineTo(sx, sy); x.stroke(); x.globalAlpha = show; x.fillStyle = '#fff'; x.beginPath(); x.arc(sx, sy, 3, 0, 7); x.fill()
       }
       x.globalAlpha = 1
     }

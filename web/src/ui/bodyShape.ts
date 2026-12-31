@@ -7,7 +7,7 @@ interface Sparse { i: string; d: string }
 export interface Model { arm: string; tris: string; shapes: Record<Sex, string>; weight: Record<Sex, { more: Sparse; less: Sparse }>; spots: Record<string, { ring: number[]; at: number; incr: Sparse; decr: Sparse }> }
 const bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer
 export const indices = (s: string) => new Uint16Array(bytes(s))
-const units = (s: string) => Float32Array.from(new Int16Array(bytes(s)), v => v / 1000)
+export const units = (s: string) => Float32Array.from(new Int16Array(bytes(s)), v => v / 1000)
 /** Typical build, to judge the two measurements the model has no tape line for. */
 const TYPICAL: Record<Sex, { shoulders: number; forearm: number; h: number }> = { male: { shoulders: 116, forearm: 27, h: 178 }, female: { shoulders: 101, forearm: 24, h: 165 } }
 
