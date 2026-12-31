@@ -31,6 +31,8 @@
 }
 @layer base {
   html { background: var(--ground); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  /* up and down only: nothing here scrolls sideways, and a sideways drag must not tug the page or the frame around it */
+  html { overflow-x: clip; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
   body { font-family: var(--font-sans); font-size: 16px; line-height: 1.45; overflow-x: clip; }
   h1, h2, h3 { font-weight: 700; font-stretch: 88%; line-height: 1.1; text-wrap: balance; }
   h1 { font-weight: 800; font-stretch: 72%; letter-spacing: -.01em; }
