@@ -83,3 +83,6 @@ jobs:
             gh release create apk-preview CutLog-new.apk --prerelease --target "$GITHUB_SHA" --title "Cut Log New (Android, preview)" \
               --notes "Installs beside the old app. Scanning uses the server; your own AI key under Profile, AI is optional."
           fi
+          # shown as "Latest" on GitHub, so it is the one found first
+          gh release edit apk-preview --prerelease=false --latest --title "Cut Log New (Android) - install this one" \
+            --notes "The new app. Tap CutLog-new.apk below. Installs beside the old app."
