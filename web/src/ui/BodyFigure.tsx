@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Girths } from '../core/body'
 import type { Sex } from '../core/types'
 import { painter } from './bodyGl'
-import { extent, indices, normals, shapeBody, type Model, type Spot } from './bodyShape'
+import { extent, indices, normals, paint, shapeBody, type Model, type Spot } from './bodyShape'
 
 export type { Spot }
 interface Label { spot: Spot; side: 'l' | 'r'; row: number }
@@ -21,7 +21,8 @@ export function BodyFigure({ girths, sex, heightCm, view, onTurn, label, theme }
     const c = canvas.current!, css = getComputedStyle(document.documentElement), color = (k: string) => css.getPropertyValue(k).trim()
     const tris = indices(model.tris), pos = shapeBody(model, JSON.parse(shape) as Girths, sex, heightCm), { low, high, wide } = extent(pos)
     const teal = [1, 3, 5].map(i => parseInt(color('--kcal').slice(i, i + 2), 16) / 255), body = painter(tris, teal)
-    body?.set(pos, normals(pos, tris))
+    const nor = normals(pos, tris)
+    body?.set(pos, nor, paint(pos, nor, tris, model.clothes[sex]))
     let id = 0
     const draw = (turn: number) => {
       const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1); if (!w || !h) return
