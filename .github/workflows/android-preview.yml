@@ -44,8 +44,11 @@ jobs:
           npx tsc --noEmit
           # with a server set up, the app is built to use it; both values are public by design
           if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
-            source scripts/supabase-keys.sh
-            export VITE_SUPABASE_URL="$URL" VITE_SUPABASE_ANON_KEY="$ANON" VITE_AUTH_PROVIDERS=""
+            if keys=$(bash -c 'source scripts/supabase-keys.sh >&2 && echo "$URL $ANON"'); then
+              export VITE_SUPABASE_URL="${keys% *}" VITE_SUPABASE_ANON_KEY="${keys#* }" VITE_AUTH_PROVIDERS=""
+            else
+              echo "::warning::Couldn't reach the server project: building without it"
+            fi
           fi
           npx vite build --mode native
           npx cap add android
