@@ -62,6 +62,6 @@ jobs:
           token=$(jq -r .access_token signup.json)
           echo "::add-mask::$token"
           code=$(curl -sS -o answer.json -w '%{http_code}' -X POST "$URL/functions/v1/ai" -H "apikey: $ANON" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-            -d '{"kind":"coach","messages":[{"role":"user","content":"Reply with the word ready."}],"context":"Test."}')
+            -d '{"kind":"coach","messages":[{"role":"user","text":"Reply with the word ready."}],"context":"Test."}')
           echo "HTTP $code $(jq -c '{error, answered: (.result.text != null)}' answer.json)"
           [ "$code" = 200 ]
